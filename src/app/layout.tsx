@@ -32,7 +32,7 @@ export const metadata: Metadata = {
     template: "%s · EduFlow",
   },
   description:
-    "Biến tài liệu dài dòng thành lộ trình học ngắn gọn: bài giảng 5 bước có thầy cô giảng kèm bảng phấn, kiểm tra và lịch ôn 1 · 3 · 7 ngày. Miễn phí, không cần đăng nhập.",
+    "Biến tài liệu dài dòng thành lộ trình học ngắn gọn: bài giảng 5 bước có thầy cô giảng bằng giọng tự nhiên ngay trên máy, kèm bảng phấn, kiểm tra và lịch ôn 1 · 3 · 7 ngày. Miễn phí, không cần đăng nhập hay khoá API.",
   applicationName: "EduFlow",
   // Không gửi Referer khi lấy giọng đọc / tài nguyên ngoài: Google TTS công khai
   // từ chối (404) nếu nhận Referer của trang GitHub Pages.

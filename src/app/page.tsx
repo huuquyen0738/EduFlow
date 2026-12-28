@@ -58,7 +58,7 @@ export default function LandingPage() {
                 </h1>
                 <p className="mt-5 max-w-xl text-base leading-relaxed text-ink-2 sm:text-[1.06rem]">
                   EduFlow biến PDF, DOCX, PPTX hay TXT thành bài giảng 5 bước có thầy cô giảng
-                  kèm bảng phấn, kiểm tra và lịch ôn 1 · 3 · 7 ngày.
+                  bằng giọng tự nhiên, kèm bảng phấn, kiểm tra và lịch ôn 1 · 3 · 7 ngày.
                 </p>
 
                 <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -82,7 +82,7 @@ export default function LandingPage() {
                 </div>
 
                 <p className="mt-4 text-sm text-muted">
-                  Miễn phí · Không cần đăng nhập · Tặng sẵn 2 tài liệu mẫu
+                  Miễn phí · Không cần đăng nhập · Giọng tự nhiên ngay trên máy
                 </p>
 
                 <div className="mt-4 flex flex-wrap items-center gap-2">

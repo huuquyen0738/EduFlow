@@ -51,6 +51,16 @@ try {
   if (code === 0) {
     if (!fs.existsSync(outDir)) throw new Error("Next không tạo thư mục out/.");
     fs.writeFileSync(path.join(outDir, ".nojekyll"), "");
+    // Turbopack để lại bản sao mã nguồn .ts của Web Worker giọng đọc trong media (không được tham chiếu).
+    // Bản chạy thật nằm ở _next/static/chunks/turbopack-worker-*.js; xoá bản .ts thừa cho gọn bản phát hành.
+    const mediaDir = path.join(outDir, "_next", "static", "media");
+    if (fs.existsSync(mediaDir)) {
+      for (const name of fs.readdirSync(mediaDir)) {
+        if (/^worker\.[\w-]+\.ts$/.test(name)) {
+          fs.rmSync(path.join(mediaDir, name), { force: true });
+        }
+      }
+    }
     console.log("\n✓ Đã xuất bản tĩnh vào out/ (basePath: " + env.NEXT_PUBLIC_BASE_PATH + ")");
   }
 } catch (err) {

@@ -1,0 +1,19 @@
+EduFlow Neural TTS — third-party components
+
+Kokoro-Vietnamese Lite (kokoro_vi_lite.onnx, config.json, frontend)
+  Source: https://huggingface.co/loanhviet/Kokoro-Vietnamese-Lite
+  License: Apache-2.0
+  Distilled from contextboxai/Kokoro-Vietnamese (rev 9f210d62), based on hexgrad/Kokoro-82M (Apache-2.0),
+  distillation method after sahilmahendrakar/paradee (Apache-2.0).
+  Model SHA-256: 64d423426f09e1b9eac74d8f0c64781a24f4d37c784c05db847086324166c791
+
+SEA-G2P SEAP dictionary (sea_g2p.bin)
+  Source: https://github.com/pnnbao97/sea-g2p (revision e825173f, python/sea_g2p/sea_g2p.bin)
+  License: Apache-2.0
+  Dictionary SHA-256: 4346e690d0711ebc5231e7a42c5c88aaf6e40377e894b4617c018fd81c6f4096
+
+ONNX Runtime Web (onnxruntime-web 1.30.0, ort-wasm-simd-threaded.wasm)
+  Source: https://github.com/microsoft/onnxruntime
+  License: MIT
+
+Files ending in .gz are gzip-compressed copies of the original model / dictionary / wasm runtime.

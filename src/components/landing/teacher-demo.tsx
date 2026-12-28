@@ -1,12 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Pause, Play, RotateCcw, SkipBack, SkipForward } from "lucide-react";
+import { Loader2, Pause, Play, RotateCcw, SkipBack, SkipForward } from "lucide-react";
 import { Blackboard } from "@/components/blackboard";
 import { SubtitleText } from "@/components/subtitle-text";
 import { Teacher, teacherRole, type TeacherGesture, type TeacherVariant } from "@/components/teacher";
+import { NEURAL_APPROX_MB, neuralStatusLabel } from "@/lib/local-tts";
+import { useNeuralTtsStatus } from "@/lib/local-tts/use-neural-tts";
 import { estimateDuration } from "@/lib/speech";
 import { adaptBoardNote, adaptTeacherText } from "@/lib/teacher-address";
+import { resolveSpeech } from "@/lib/tts-url";
 import type { BoardNote } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -76,20 +79,27 @@ const DEMO_LINES: DemoLine[] = [
 ];
 
 /**
- * Lớp học thu nhỏ dùng cho trang giới thiệu: thầy đọc bằng giọng tiếng Việt có sẵn
- * của trình duyệt (nếu có), đồng thời miệng – cử chỉ – bảng phấn – phụ đề luôn
- * chạy theo cùng một tiến độ. Nếu trình duyệt không có giọng đọc, phụ đề và hoạt
- * ảnh vẫn tự chạy theo thời lượng ước lượng.
+ * Lớp học thu nhỏ dùng cho trang giới thiệu: thầy/cô đọc bằng giọng EduFlow
+ * Neural chạy ngay trên thiết bị (không cần khoá API), đồng thời miệng – cử chỉ
+ * – bảng phấn – phụ đề luôn chạy theo cùng một tiến độ. Nếu thiết bị chưa hỗ
+ * trợ giọng trên thiết bị, phần xem thử tự dùng nguồn dự phòng rồi đến giọng
+ * tiếng Việt có sẵn của trình duyệt; không có giọng thì phụ đề vẫn tự chạy.
  */
 export function TeacherDemo() {
   const [idx, setIdx] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [speaking, setSpeaking] = useState(false);
+  const [preparing, setPreparing] = useState(false);
   const [progress, setProgress] = useState(0);
-  const [withVoice, setWithVoice] = useState(false);
+  const [usedNeural, setUsedNeural] = useState(false);
   const [variant, setVariant] = useState<TeacherVariant>("thay");
+  const neuralStatus = useNeuralTtsStatus();
   const variantRef = useRef<TeacherVariant>("thay");
   const teacher = teacherRole(variant);
+  const neuralBusy =
+    neuralStatus.phase === "downloading" ||
+    neuralStatus.phase === "unpacking" ||
+    neuralStatus.phase === "starting";
 
   const idxRef = useRef(0);
   const playingRef = useRef(false);
@@ -100,16 +110,43 @@ export function TeacherDemo() {
   const voiceRef = useRef<SpeechSynthesisVoice | null>(null);
   const utterRef = useRef<SpeechSynthesisUtterance | null>(null);
   const supportsSpeech = useRef(false);
+  const tokenRef = useRef(0);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioRevokeRef = useRef<() => void>(() => {});
 
   const stopRaf = useCallback(() => {
     cancelAnimationFrame(rafRef.current);
   }, []);
 
   const cancelSpeech = useCallback(() => {
-    if (!supportsSpeech.current) return;
     utterRef.current = null;
+    if (!supportsSpeech.current) return;
     try {
       window.speechSynthesis.cancel();
+    } catch {
+      /* bỏ qua */
+    }
+  }, []);
+
+  const stopAudio = useCallback(() => {
+    const audio = audioRef.current;
+    audioRef.current = null;
+    if (audio) {
+      try {
+        audio.onplaying = null;
+        audio.onended = null;
+        audio.onerror = null;
+        audio.pause();
+        audio.removeAttribute("src");
+        audio.load();
+      } catch {
+        /* bỏ qua */
+      }
+    }
+    const revoke = audioRevokeRef.current;
+    audioRevokeRef.current = () => {};
+    try {
+      revoke();
     } catch {
       /* bỏ qua */
     }
@@ -124,7 +161,6 @@ export function TeacherDemo() {
         const voices = window.speechSynthesis.getVoices();
         const vi = voices.find((v) => v.lang?.toLowerCase().startsWith("vi"));
         voiceRef.current = vi ?? null;
-        setWithVoice(Boolean(vi));
       } catch {
         voiceRef.current = null;
       }
@@ -142,9 +178,12 @@ export function TeacherDemo() {
     (index: number) => {
       if (finishRef.current || idxRef.current !== index) return;
       finishRef.current = true;
+      tokenRef.current += 1;
       stopRaf();
       cancelSpeech();
+      stopAudio();
       setSpeaking(false);
+      setPreparing(false);
       if (index + 1 < DEMO_LINES.length) {
         const next = index + 1;
         idxRef.current = next;
@@ -162,7 +201,7 @@ export function TeacherDemo() {
         setPlaying(false);
       }
     },
-    [cancelSpeech, stopRaf],
+    [cancelSpeech, stopAudio, stopRaf],
   );
 
   const startLine = useCallback(
@@ -170,58 +209,160 @@ export function TeacherDemo() {
       const line = DEMO_LINES[index];
       const choice = variantRef.current;
       const text = adaptTeacherText(line.text, choice);
+      const token = tokenRef.current + 1;
+      tokenRef.current = token;
       finishRef.current = false;
       stopRaf();
       cancelSpeech();
-      setSpeaking(true);
+      stopAudio();
+      progressRef.current = 0;
+      setProgress(0);
+      setPreparing(true);
+      setSpeaking(false);
 
       const rate = 1;
       const totalMs = (estimateDuration(text) / rate) * 1000;
 
-      if (supportsSpeech.current && voiceRef.current) {
-        try {
-          const u = new SpeechSynthesisUtterance(text);
-          u.voice = voiceRef.current;
-          u.lang = "vi-VN";
-          u.rate = rate;
-          u.pitch = variantRef.current === "co" ? 1.08 : 0.82;
-          u.onend = () => {
-            if (utterRef.current === u) finish(index);
-          };
-          u.onerror = () => {
-            /* để đồng hồ thời lượng tiếp tục chạy */
-          };
-          utterRef.current = u;
-          window.speechSynthesis.speak(u);
-        } catch {
-          /* dùng đồng hồ thời lượng */
-        }
-      }
-
-      lastTsRef.current = performance.now();
-      const tick = (now: number) => {
-        const dt = now - lastTsRef.current;
-        lastTsRef.current = now;
-        progressRef.current = Math.min(1, progressRef.current + dt / totalMs);
-        setProgress(progressRef.current);
-        if (progressRef.current >= 1) {
-          finish(index);
-          return;
-        }
+      /** Tiến độ theo đồng hồ ước lượng — dùng khi đọc bằng giọng trình duyệt / phụ đề. */
+      const startClock = () => {
+        lastTsRef.current = performance.now();
+        const tick = (now: number) => {
+          if (token !== tokenRef.current || idxRef.current !== index) return;
+          const dt = now - lastTsRef.current;
+          lastTsRef.current = now;
+          progressRef.current = Math.min(1, progressRef.current + dt / totalMs);
+          setProgress(progressRef.current);
+          if (progressRef.current >= 1) {
+            finish(index);
+            return;
+          }
+          rafRef.current = requestAnimationFrame(tick);
+        };
         rafRef.current = requestAnimationFrame(tick);
       };
-      rafRef.current = requestAnimationFrame(tick);
+
+      /** Dự phòng: giọng tiếng Việt có sẵn của trình duyệt (hoặc chỉ phụ đề). */
+      const speakFallback = () => {
+        if (token !== tokenRef.current || idxRef.current !== index) return;
+        setPreparing(false);
+        setSpeaking(true);
+        if (supportsSpeech.current && voiceRef.current) {
+          try {
+            const u = new SpeechSynthesisUtterance(text);
+            u.voice = voiceRef.current;
+            u.lang = "vi-VN";
+            u.rate = rate;
+            u.pitch = choice === "co" ? 1.08 : 0.82;
+            u.onend = () => {
+              if (utterRef.current === u && token === tokenRef.current) finish(index);
+            };
+            u.onerror = () => {
+              /* để đồng hồ thời lượng tiếp tục chạy */
+            };
+            utterRef.current = u;
+            window.speechSynthesis.speak(u);
+          } catch {
+            /* dùng đồng hồ thời lượng */
+          }
+        }
+        startClock();
+      };
+
+      void resolveSpeech(text, choice, "vi")
+        .then((speech) => {
+          if (
+            token !== tokenRef.current ||
+            idxRef.current !== index ||
+            !playingRef.current
+          ) {
+            speech.revoke();
+            return;
+          }
+          if (speech.urls.length === 0) {
+            speech.revoke();
+            speakFallback();
+            return;
+          }
+          setUsedNeural(speech.provider === "eduflow-neural");
+          audioRevokeRef.current = speech.revoke;
+          const audio = new Audio(speech.urls[0]);
+          audioRef.current = audio;
+          audio.defaultPlaybackRate = rate;
+          audio.playbackRate = rate;
+          let started = false;
+          let fellBack = false;
+          const fallBack = () => {
+            if (fellBack) return;
+            fellBack = true;
+            if (token !== tokenRef.current || idxRef.current !== index) return;
+            stopRaf();
+            stopAudio();
+            speakFallback();
+          };
+          audio.onplaying = () => {
+            if (token !== tokenRef.current || idxRef.current !== index) return;
+            started = true;
+            setPreparing(false);
+            setSpeaking(true);
+            stopRaf();
+            lastTsRef.current = performance.now();
+            const tickAudio = (now: number) => {
+              if (token !== tokenRef.current || idxRef.current !== index) return;
+              const dt = now - lastTsRef.current;
+              lastTsRef.current = now;
+              const duration = audio.duration;
+              if (Number.isFinite(duration) && duration > 0) {
+                // Audio thật (WAV 24 kHz hoặc tệp máy chủ): tiến độ bám theo thời gian phát.
+                progressRef.current = Math.min(1, audio.currentTime / duration);
+              } else {
+                progressRef.current = Math.min(1, progressRef.current + dt / totalMs);
+              }
+              setProgress(progressRef.current);
+              rafRef.current = requestAnimationFrame(tickAudio);
+            };
+            rafRef.current = requestAnimationFrame(tickAudio);
+          };
+          audio.onended = () => {
+            if (token !== tokenRef.current || idxRef.current !== index) return;
+            stopAudio();
+            finish(index);
+          };
+          audio.onerror = () => fallBack();
+          try {
+            const p = audio.play();
+            if (p && typeof p.catch === "function") {
+              p.catch(() => {
+                if (!started) fallBack();
+              });
+            }
+          } catch {
+            fallBack();
+          }
+        })
+        .catch(() => {
+          if (
+            token !== tokenRef.current ||
+            idxRef.current !== index ||
+            !playingRef.current
+          ) {
+            return;
+          }
+          speakFallback();
+        });
     },
-    [cancelSpeech, finish, stopRaf],
+    [cancelSpeech, finish, stopAudio, stopRaf],
   );
 
-  const changeTeacher = useCallback((next: TeacherVariant) => {
-    if (next === variantRef.current) return;
-    variantRef.current = next;
-    setVariant(next);
-    // Đang phát dở thì đọc lại câu hiện tại bằng nhân vật / giọng mới.
-    if (playingRef.current) startLineRef.current(idxRef.current);
-  }, []);
+  const changeTeacher = useCallback(
+    (next: TeacherVariant) => {
+      if (next === variantRef.current) return;
+      variantRef.current = next;
+      setVariant(next);
+      // Đang phát dở thì đọc lại câu hiện tại bằng nhân vật / giọng mới.
+      if (playingRef.current) startLineRef.current(idxRef.current);
+    },
+    [],
+  );
 
   useEffect(() => {
     startLineRef.current = startLine;
@@ -230,29 +371,35 @@ export function TeacherDemo() {
   const goTo = useCallback(
     (index: number, keepPlaying: boolean) => {
       const safe = Math.max(0, Math.min(DEMO_LINES.length - 1, index));
+      tokenRef.current += 1;
       stopRaf();
       cancelSpeech();
+      stopAudio();
       finishRef.current = false;
       idxRef.current = safe;
       setIdx(safe);
       progressRef.current = 0;
       setProgress(0);
+      setPreparing(false);
       if (keepPlaying && playingRef.current) {
         startLine(safe);
       } else {
         setSpeaking(false);
       }
     },
-    [cancelSpeech, startLine, stopRaf],
+    [cancelSpeech, startLine, stopAudio, stopRaf],
   );
 
   const togglePlay = useCallback(() => {
     if (playingRef.current) {
       playingRef.current = false;
       setPlaying(false);
+      tokenRef.current += 1;
       stopRaf();
       cancelSpeech();
+      stopAudio();
       setSpeaking(false);
+      setPreparing(false);
       return;
     }
     playingRef.current = true;
@@ -263,10 +410,11 @@ export function TeacherDemo() {
       setProgress(0);
     }
     startLineRef.current(idxRef.current);
-  }, [cancelSpeech, stopRaf]);
+  }, [cancelSpeech, stopAudio, stopRaf]);
 
   useEffect(() => {
     return () => {
+      tokenRef.current += 1;
       stopRaf();
       utterRef.current = null;
       if (supportsSpeech.current) {
@@ -275,6 +423,22 @@ export function TeacherDemo() {
         } catch {
           /* bỏ qua */
         }
+      }
+      const audio = audioRef.current;
+      audioRef.current = null;
+      if (audio) {
+        try {
+          audio.pause();
+        } catch {
+          /* bỏ qua */
+        }
+      }
+      const revoke = audioRevokeRef.current;
+      audioRevokeRef.current = () => {};
+      try {
+        revoke();
+      } catch {
+        /* bỏ qua */
       }
     };
   }, [stopRaf]);
@@ -328,8 +492,22 @@ export function TeacherDemo() {
                 </button>
               ))}
             </div>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-2 px-2.5 py-1 text-[11px] font-semibold text-muted">
-              {speaking ? (
+            <span
+              className="inline-flex items-center gap-1.5 rounded-full bg-surface-2 px-2.5 py-1 text-[11px] font-semibold text-muted"
+              title={neuralBusy || preparing ? neuralStatusLabel(neuralStatus) : undefined}
+            >
+              {preparing ? (
+                <>
+                  <Loader2 className="size-3 animate-spin text-brand" aria-hidden />
+                  {neuralStatus.phase === "downloading"
+                    ? `Tải giọng ${Math.round(neuralStatus.progress * 100)}%`
+                    : neuralStatus.phase === "unpacking"
+                      ? "Chuẩn bị giọng"
+                      : neuralStatus.phase === "starting"
+                        ? "Khởi động giọng"
+                        : "Đang lấy giọng"}
+                </>
+              ) : speaking ? (
                 <>
                   <span className="sound-bars text-brand" aria-hidden>
                     <i />
@@ -398,7 +576,11 @@ export function TeacherDemo() {
               aria-label={playing ? "Tạm dừng" : progress > 0 && !ended ? "Phát lại câu này" : `Cho ${teacher.roleLower} giảng thử`}
             >
               {playing ? (
-                <Pause className="size-5" fill="currentColor" aria-hidden />
+                preparing ? (
+                  <Loader2 className="size-5 animate-spin" aria-hidden />
+                ) : (
+                  <Pause className="size-5" fill="currentColor" aria-hidden />
+                )
               ) : progress > 0 && !ended ? (
                 <RotateCcw className="size-[18px]" aria-hidden />
               ) : (
@@ -449,10 +631,16 @@ export function TeacherDemo() {
           </div>
         </div>
 
-        <p className="px-1.5 pb-1 pt-2.5 text-[11px] leading-relaxed text-muted">
-          {withVoice
-            ? "Bản xem thử dùng giọng tiếng Việt của trình duyệt. Lớp học thật đọc bằng giọng AI tự nhiên."
-            : "Bản xem thử minh hoạ bằng phụ đề. Lớp học thật có giọng đọc tiếng Việt."}
+        <p className="px-1.5 pb-1 pt-2.5 text-[11px] leading-relaxed text-muted" aria-live="polite">
+          {neuralBusy
+            ? neuralStatus.phase === "downloading"
+              ? `${neuralStatusLabel(neuralStatus)} Lần đầu EduFlow tải giọng tự nhiên (khoảng ${NEURAL_APPROX_MB} MB) một lần rồi lưu trên thiết bị để những lần sau mở ngay.`
+              : `${neuralStatusLabel(neuralStatus)} Thường sẵn sàng trong vài giây.`
+            : usedNeural
+              ? "Bản xem thử đọc bằng giọng EduFlow Neural ngay trên thiết bị, không cần khoá API. Lớp học thật cũng dùng giọng này."
+              : "Bản xem thử đọc bằng giọng tự nhiên của EduFlow (lần đầu tải khoảng " +
+                NEURAL_APPROX_MB +
+                " MB một lần). Lớp học thật cũng dùng giọng này."}
         </p>
       </div>
     </div>

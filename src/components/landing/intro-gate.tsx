@@ -233,7 +233,7 @@ export function IntroGate() {
           </div>
 
           <p className="intro-note intro-reveal" style={{ animationDelay: "500ms" }}>
-            Không cần đăng nhập · Miễn phí · Không giới hạn lượt tải
+            Không cần đăng nhập · Miễn phí · Giọng tự nhiên ngay trên máy
           </p>
         </div>
       </div>

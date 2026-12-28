@@ -162,6 +162,10 @@ const FAQS = [
     a: "Ngay trên máy em (IndexedDB), không gửi lên máy chủ. Hai tính năng AI dùng khi mạng cho phép; khi bận, EduFlow vẫn trả lời và phân tích cục bộ từ tài liệu.",
   },
   {
+    q: "Giọng đọc có mất phí hay cần khoá API không?",
+    a: "Không. EduFlow dùng giọng neural chạy ngay trên thiết bị (Kokoro-Vietnamese Lite, mã nguồn mở) — miễn phí, không cần khoá API và không gửi văn bản bài học ra ngoài. Lần đầu nghe, EduFlow tải khoảng 35 MB một lần rồi lưu lại; máy yếu vẫn có giọng dự phòng.",
+  },
+  {
     q: "Có app Android không?",
     a: "Có. Tải HuscStudy.apk ở mục Releases hoặc nút “Tải app Android (APK)” trên trang chủ. App hỗ trợ Android 7.0 trở lên.",
   },

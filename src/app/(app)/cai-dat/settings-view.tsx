@@ -5,7 +5,9 @@ import { useRouter } from "next/navigation";
 import {
   Backpack,
   Check,
+  CheckCircle2,
   ChevronDown,
+  Download,
   GraduationCap,
   Info,
   Loader2,
@@ -13,6 +15,7 @@ import {
   Moon,
   Palette,
   Play,
+  RotateCcw,
   Save,
   ShieldCheck,
   SlidersHorizontal,
@@ -46,6 +49,15 @@ import {
   STUDENT_YEARS,
 } from "@/lib/constants";
 import { readThemeChoice, saveThemeChoice, subscribeTheme, type ThemeChoice } from "@/lib/theme";
+import {
+  clearNeuralTtsCache,
+  NEURAL_APPROX_MB,
+  neuralStatusLabel,
+  prepareNeuralTts,
+  refreshNeuralCacheStatus,
+  retryNeuralTts,
+} from "@/lib/local-tts";
+import { useNeuralTtsStatus } from "@/lib/local-tts/use-neural-tts";
 import { resolveSpeech } from "@/lib/tts-url";
 import {
   clearVoiceConfig,
@@ -64,7 +76,7 @@ import type { LearnerType, UserPublic } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const VOICE_PROVIDER_OPTIONS: { value: ClientVoiceProvider; label: string; hint: string }[] = [
-  { value: "auto", label: "Mặc định", hint: "Giọng có sẵn (máy chủ / Google TTS)" },
+  { value: "auto", label: "Mặc định", hint: "EduFlow Neural trên thiết bị (không cần khoá)" },
   { value: "openai", label: "OpenAI", hint: "gpt-4o-mini-tts — tự nhiên, giàu cảm xúc" },
   { value: "elevenlabs", label: "ElevenLabs", hint: "Giọng Việt tự nhiên — tự cài khi lưu" },
   { value: "gcloud", label: "Google Cloud", hint: "vi-VN-Neural2 — giọng miền Bắc rõ ràng" },
@@ -177,6 +189,7 @@ export function SettingsView({ user }: { user: UserPublic }) {
     const id = window.setTimeout(() => {
       setVoiceCfgState({ cfg: readVoiceConfig(), loaded: true });
     }, 0);
+    void refreshNeuralCacheStatus();
     return () => window.clearTimeout(id);
   }, []);
   const setVoiceCfg = useCallback(
@@ -306,6 +319,29 @@ export function SettingsView({ user }: { user: UserPublic }) {
     setVoiceCfg(DEFAULT_VOICE_CONFIG);
     setPreviewError(null);
     toast("Đã xoá cấu hình giọng nâng cao khỏi thiết bị này.", "info");
+  }
+
+  /* ───────── Giọng tự nhiên trên thiết bị (không cần khoá API) ───────── */
+  const neuralStatus = useNeuralTtsStatus();
+  const neuralBusy =
+    neuralStatus.phase === "downloading" ||
+    neuralStatus.phase === "unpacking" ||
+    neuralStatus.phase === "starting";
+
+  function handlePrepareNeural() {
+    setPreviewError(null);
+    if (neuralStatus.phase === "error") void retryNeuralTts().catch(() => {});
+    else void prepareNeuralTts().catch(() => {});
+  }
+
+  async function handleClearNeuralCache() {
+    stopPreview();
+    await clearNeuralTtsCache();
+    setPreviewError(null);
+    toast(
+      "Đã xoá giọng đọc tự nhiên đã lưu trên thiết bị. Lần nghe tới EduFlow sẽ tải lại một lần.",
+      "info",
+    );
   }
 
   /* ───────── Giao diện ───────── */
@@ -489,7 +525,7 @@ export function SettingsView({ user }: { user: UserPublic }) {
           previewRevokeRef.current = () => {};
           setPreviewing(false);
           setPreviewError(
-            `Chưa nghe thử được giọng đọc máy chủ. Trong lớp học, ${teacher.roleLower} sẽ tự chuyển sang giọng tiếng Việt có sẵn trên trình duyệt của em.`,
+            `Chưa nghe thử được giọng đọc. Trong lớp học, ${teacher.roleLower} sẽ tự chuyển sang giọng tiếng Việt có sẵn trên trình duyệt của em.`,
           );
         }
       };
@@ -502,7 +538,9 @@ export function SettingsView({ user }: { user: UserPublic }) {
       const message =
         err instanceof Error && err.name === "NotAllowedError"
           ? "Trình duyệt chưa cho phát âm thanh. Em thử bấm lại, hoặc kiểm tra loa của máy nhé."
-          : "Chưa phát được giọng đọc. Em kiểm tra khoá API / kết nối mạng rồi thử lại nhé.";
+          : voiceAiActive
+            ? "Chưa phát được giọng đọc. Em kiểm tra khoá API / kết nối mạng rồi thử lại nhé."
+            : "Chưa phát được giọng đọc. Em kiểm tra kết nối mạng rồi thử lại nhé.";
       setPreviewError(message);
     }
   }
@@ -969,12 +1007,152 @@ export function SettingsView({ user }: { user: UserPublic }) {
                 <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
                 <span>
                   {previewing
-                    ? `${teacher.role} đang đọc thử…`
-                    : "Nếu máy chủ giọng đọc tạm thời không phản hồi, lớp học sẽ tự chuyển sang giọng tiếng Việt của trình duyệt."}
+                    ? neuralBusy
+                      ? neuralStatusLabel(neuralStatus)
+                      : `${teacher.role} đang đọc thử…`
+                    : voiceAiActive
+                      ? "Đang ưu tiên khoá AI nâng cao của em; nếu lỗi sẽ tự quay về giọng tự nhiên trên thiết bị."
+                      : neuralStatus.phase === "idle" && neuralStatus.cached
+                        ? "Giọng EduFlow Neural đã lưu trên thiết bị — miễn phí, không cần khoá API."
+                        : "Dùng giọng EduFlow Neural ngay trên thiết bị — miễn phí, không cần khoá API. Lần đầu tải khoảng một lần rồi lưu lại."}
                 </span>
               </p>
             </div>
           </div>
+        </div>
+
+        {/* Giọng tự nhiên chạy trên thiết bị — không cần khoá API */}
+        <div className="mt-6 rounded-2xl border border-brand/25 bg-gradient-to-br from-brand-soft/70 to-surface-2 p-4 sm:p-5">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex min-w-0 items-start gap-3">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand text-surface shadow-sm">
+                <Waves className="size-5" aria-hidden />
+              </span>
+              <div className="min-w-0">
+                <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-ink">
+                  Giọng EduFlow Neural
+                  <span className="rounded-full bg-surface/80 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.08em] text-brand">
+                    Miễn phí · Không cần khoá API
+                  </span>
+                </p>
+                <p className="mt-1 max-w-xl text-xs leading-relaxed text-ink-2">
+                  Thầy Minh đọc giọng nam trầm ấm, Cô My đọc giọng nữ trong trẻo. Văn bản bài học
+                  được đọc ngay trên thiết bị của em, không gửi ra ngoài. Lần đầu tải khoảng{" "}
+                  {NEURAL_APPROX_MB} MB và lưu lại cho những lần sau.
+                </p>
+              </div>
+            </div>
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              {neuralStatus.supported ? (
+                neuralStatus.phase === "ready" ? (
+                  <button
+                    type="button"
+                    onClick={() => void handleClearNeuralCache()}
+                    className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-line bg-surface px-4 text-sm font-semibold text-ink-2 transition hover:border-line-strong hover:text-ink active:scale-[0.99]"
+                  >
+                    <Trash2 className="size-4" aria-hidden />
+                    Xoá bản đã lưu
+                  </button>
+                ) : neuralBusy ? (
+                  <span className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-brand/30 bg-surface px-4 text-sm font-semibold text-brand">
+                    <Loader2 className="size-4 animate-spin" aria-hidden />
+                    Đang chuẩn bị…
+                  </span>
+                ) : neuralStatus.phase === "error" ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={handlePrepareNeural}
+                      className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-ink shadow-sm transition hover:bg-primary-hover active:scale-[0.99]"
+                    >
+                      <RotateCcw className="size-4" aria-hidden />
+                      Thử lại
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleClearNeuralCache()}
+                      className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-line bg-surface px-4 text-sm font-semibold text-ink-2 transition hover:border-line-strong hover:text-ink active:scale-[0.99]"
+                    >
+                      <Trash2 className="size-4" aria-hidden />
+                      Xoá bản đã lưu
+                    </button>
+                  </>
+                ) : neuralStatus.cached ? (
+                  <button
+                    type="button"
+                    onClick={() => void handleClearNeuralCache()}
+                    className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-line bg-surface px-4 text-sm font-semibold text-ink-2 transition hover:border-line-strong hover:text-ink active:scale-[0.99]"
+                  >
+                    <Trash2 className="size-4" aria-hidden />
+                    Xoá bản đã lưu
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handlePrepareNeural}
+                    className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-brand/40 bg-surface px-4 text-sm font-semibold text-brand transition hover:border-brand active:scale-[0.99]"
+                  >
+                    <Download className="size-4" aria-hidden />
+                    Tải giọng về máy
+                  </button>
+                )
+              ) : null}
+            </div>
+          </div>
+
+          <div className="mt-3.5 rounded-xl border border-line/70 bg-surface/75 px-3.5 py-3">
+            <div className="flex items-center gap-2 text-xs font-medium text-ink-2" aria-live="polite">
+              {neuralStatus.phase === "ready" ||
+              (neuralStatus.phase === "idle" && neuralStatus.cached) ? (
+                <CheckCircle2 className="size-4 shrink-0 text-brand" aria-hidden />
+              ) : neuralBusy ? (
+                <Loader2 className="size-4 shrink-0 animate-spin text-brand" aria-hidden />
+              ) : neuralStatus.phase === "error" ? (
+                <TriangleAlert className="size-4 shrink-0 text-accent-hover" aria-hidden />
+              ) : (
+                <Info className="size-4 shrink-0 text-muted" aria-hidden />
+              )}
+              <span className="min-w-0 leading-relaxed">
+                {neuralStatus.supported
+                  ? neuralStatusLabel(neuralStatus)
+                  : "Trình duyệt này chưa hỗ trợ giọng tự nhiên trên thiết bị — EduFlow sẽ dùng giọng dự phòng."}
+              </span>
+            </div>
+            {neuralBusy ? (
+              <div
+                className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-line"
+                role="progressbar"
+                aria-label="Tiến độ tải giọng đọc tự nhiên"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={
+                  neuralStatus.phase === "downloading"
+                    ? Math.round(neuralStatus.progress * 100)
+                    : 100
+                }
+              >
+                <div
+                  className="h-full rounded-full bg-brand transition-[width] duration-300"
+                  style={{
+                    width: `${Math.max(
+                      4,
+                      neuralStatus.phase === "downloading"
+                        ? Math.round(neuralStatus.progress * 100)
+                        : 100,
+                    )}%`,
+                  }}
+                />
+              </div>
+            ) : null}
+          </div>
+          <p className="mt-2 flex items-start gap-1.5 text-[11px] leading-relaxed text-muted">
+            <ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+            <span>
+              Mã nguồn mở Apache-2.0 (Kokoro-Vietnamese Lite · SEA-G2P · ONNX Runtime). Nếu em đã
+              lưu khoá AI nâng cao bên dưới, EduFlow ưu tiên khoá đó; khi khoá lỗi sẽ tự quay về
+              giọng trên thiết bị.
+            </span>
+          </p>
         </div>
 
         <details className="group mt-6 rounded-2xl border border-line bg-surface-2/70 p-4 open:bg-surface-2 sm:p-5">
@@ -990,7 +1168,7 @@ export function SettingsView({ user }: { user: UserPublic }) {
                 <span className="mt-0.5 block truncate text-xs text-muted">
                   {voiceCfgLoaded && voiceAiActive && voiceDefaults
                     ? `Đang dùng: ${voiceDefaults.label} · ${VOICE_PROVIDER_OPTIONS.find((p) => p.value === voiceCfg.provider)?.hint ?? ""}`
-                    : "OpenAI · ElevenLabs · Google Cloud · Azure — dùng khoá riêng của em"}
+                    : "OpenAI · ElevenLabs · Google Cloud · Azure — tuỳ chọn, dùng khoá riêng của em"}
                 </span>
               </span>
             </span>
@@ -1002,9 +1180,10 @@ export function SettingsView({ user }: { user: UserPublic }) {
 
           <div className="mt-4 grid gap-4 border-t border-line pt-4">
             <p className="text-xs leading-relaxed text-ink-2">
-              Mặc định EduFlow dùng giọng đọc có sẵn (miễn phí, không cần khoá). Nếu em muốn giọng đọc tự
-              nhiên, giàu cảm xúc hơn, em chọn nhà cung cấp và dán khoá API cá nhân vào đây. Khoá chỉ được
-              lưu trong trình duyệt trên thiết bị này, không gửi lên máy chủ EduFlow.
+              EduFlow đã có sẵn giọng tự nhiên trên thiết bị, miễn phí và không cần khoá. Nếu em muốn
+              dùng khoá riêng của mình (ví dụ tài khoản đã trả phí), em chọn nhà cung cấp và dán khoá API
+              cá nhân vào đây. Khoá chỉ được lưu trong trình duyệt trên thiết bị này, không gửi lên máy
+              chủ EduFlow.
             </p>
 
             <div className="grid gap-4 sm:grid-cols-2">

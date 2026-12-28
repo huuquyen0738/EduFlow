@@ -117,6 +117,7 @@ export function DemoSection() {
     "Bảng phấn đổi theo từng ý, ghi rõ ví dụ thêm.",
     "Phụ đề tô sáng đúng từ đang đọc.",
     "Đổi Thầy Minh / Cô My tuỳ ý.",
+    "Giọng tự nhiên chạy ngay trên máy, không cần khoá API.",
   ];
   return (
     <section
@@ -300,7 +301,7 @@ export function FeaturesSection() {
         </div>
 
         <p className="mx-auto mt-6 max-w-2xl text-center text-xs leading-relaxed text-muted">
-          Kèm ghi chú, tiến độ, giọng đọc tự nhiên và dữ liệu lưu trên thiết bị.
+          Kèm ghi chú, tiến độ, giọng đọc tự nhiên ngay trên thiết bị và dữ liệu lưu trên máy.
         </p>
       </div>
     </section>

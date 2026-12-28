@@ -1,18 +1,18 @@
 /**
- * URL / nguồn giọng đọc dùng chung cho lớp học và trang Cài đặt.
+ * URL / nguồn giọng đọc dùng chung cho lớp học, trang Cài đặt và phần xem thử.
  *
- * - Mặc định bản máy chủ: gọi `/api/tts` để máy chủ tổng hợp (Azure, Google Cloud,
- *   OpenAI, ElevenLabs, FPT.AI hoặc Google TTS dự phòng — có cache).
- * - Mặc định bản tĩnh (GitHub Pages / APK): phát trực tiếp audio Google Translate
- *   TTS từ trình duyệt. Google TTS giới hạn ~200 ký tự mỗi request nên câu dài
- *   được chia đoạn và lớp học phát nối tiếp từng đoạn. Trang đặt referrer
- *   "no-referrer" (xem layout.tsx) vì endpoint công khai trả 404 khi nhận Referer
- *   từ tên miền khác.
- * - Nếu người học cấu hình giọng AI nâng cao bằng khoá cá nhân trong Cài đặt,
- *   `resolveSpeech` gọi trực tiếp nhà cung cấp đó (OpenAI, ElevenLabs, Google
- *   Cloud, Azure) và trả về blob URL; lỗi sẽ tự quay về nguồn mặc định.
+ * Thứ tự ưu tiên:
+ * 1. Khoá AI cá nhân người học đã cấu hình trong Cài đặt (OpenAI, ElevenLabs,
+ *    Google Cloud, Azure) — gọi trực tiếp từ trình duyệt.
+ * 2. Giọng EduFlow Neural chạy trên thiết bị (Kokoro-Vietnamese Lite, không cần
+ *    khoá API, không gửi văn bản bài học ra ngoài; lần đầu tải ~35 MB một lần).
+ * 3. Giọng mặc định: bản máy chủ gọi `/api/tts` (Azure, Google Cloud, OpenAI,
+ *    ElevenLabs, FPT.AI hoặc Google TTS dự phòng — có cache); bản tĩnh (GitHub
+ *    Pages / APK) phát trực tiếp Google Translate TTS keyless (chia đoạn 180 ký tự).
+ * 4. Lớp học tự chuyển tiếp sang giọng tiếng Việt của trình duyệt nếu audio lỗi.
  */
 import { IS_STATIC } from "./runtime";
+import { canUseNeuralTts, synthesizeNeuralSpeech } from "./local-tts";
 import {
   isVoiceConfigActive,
   readVoiceConfig,
@@ -21,6 +21,7 @@ import {
 } from "./voice-client";
 
 const STATIC_TTS_MAX = 180;
+const NEURAL_CHUNK_MAX = 1600;
 
 /** Chia văn bản thành các đoạn ≤ max ký tự, ưu tiên cắt ở khoảng trắng / dấu câu. */
 export function splitSpeechText(text: string, max = STATIC_TTS_MAX): string[] {
@@ -76,11 +77,68 @@ export function speechUrl(text: string, voice: "thay" | "co", lang: string): str
 
 export interface ResolvedSpeech {
   urls: string[];
-  /** Tên nhà cung cấp thực tế (google, server, openai, elevenlabs, gcloud, azure). */
+  /** Tên nguồn thực tế (eduflow-neural, google, server, openai, elevenlabs, gcloud, azure). */
   provider: string;
   revoke: () => void;
-  /** Có giá trị khi giọng nâng cao lỗi và đã quay về giọng mặc định. */
+  /** Có giá trị khi nguồn ưu tiên lỗi và đã quay về nguồn dự phòng. */
   fallbackReason?: string;
+}
+
+interface LocalResolvedSpeech {
+  urls: string[];
+  provider: "eduflow-neural";
+  revoke: () => void;
+}
+
+function localErrorDetail(err: unknown): string {
+  const message = err instanceof Error ? err.message.replace(/\s+/g, " ").trim() : "";
+  if (!message) return "không rõ nguyên nhân";
+  if (/^Trình duyệt này chưa hỗ trợ/i.test(message)) return "trình duyệt chưa hỗ trợ";
+  if (/HTTP \d+/.test(message)) return "không tải được tệp giọng đọc";
+  if (/quá lâu|timeout|abort/i.test(message)) return "tải quá lâu";
+  if (/kết nối|fetch|network/i.test(message)) return "không kết nối được";
+  if (/bộ nhớ|memory/i.test(message)) return "thiết bị không đủ bộ nhớ";
+  if (/Không khởi động|chưa khởi động/i.test(message)) return "chưa khởi động được";
+  if (/giọng đọc|âm thanh|văn bản/i.test(message)) {
+    return message.length > 120 ? `${message.slice(0, 117)}…` : message;
+  }
+  return "chưa đọc được câu này";
+}
+
+async function synthesizeLocalUrls(
+  text: string,
+  voice: "thay" | "co",
+): Promise<LocalResolvedSpeech> {
+  const chunks = splitSpeechText(text, NEURAL_CHUNK_MAX);
+  if (chunks.length === 0) throw new Error("Văn bản rỗng.");
+  const urls: string[] = [];
+  const revoke = () => {
+    for (const url of urls) {
+      try {
+        URL.revokeObjectURL(url);
+      } catch {
+        /* bỏ qua */
+      }
+    }
+  };
+  try {
+    for (const chunk of chunks) {
+      const { wav } = await synthesizeNeuralSpeech(chunk, voice);
+      if (!wav || wav.byteLength < 256) throw new Error("Giọng đọc không trả về âm thanh hợp lệ.");
+      urls.push(URL.createObjectURL(new Blob([wav], { type: "audio/wav" })));
+    }
+    return { urls, provider: "eduflow-neural", revoke };
+  } catch (err) {
+    revoke();
+    throw err;
+  }
+}
+
+/** Có dùng giọng trên thiết bị cho câu sắp tới không (dùng để canh thời gian chờ). */
+export function willUseLocalNeural(lang: string): boolean {
+  if (typeof window === "undefined") return false;
+  if (isVoiceConfigActive(readVoiceConfig())) return false;
+  return (lang === "en" ? "en" : "vi") === "vi" && canUseNeuralTts();
 }
 
 function speechErrorDetail(err: unknown): string {
@@ -97,8 +155,8 @@ function speechErrorDetail(err: unknown): string {
 }
 
 /**
- * Lấy nguồn audio cho một câu: ưu tiên giọng AI nâng cao nếu người học đã cấu
- * hình khoá riêng; nếu lỗi hoặc chưa cấu hình thì dùng nguồn mặc định.
+ * Lấy nguồn audio cho một câu: giọng AI cá nhân (nếu đã cấu hình) → giọng
+ * EduFlow Neural trên thiết bị → nguồn mặc định (máy chủ / Google TTS).
  */
 export async function resolveSpeech(
   text: string,
@@ -119,6 +177,19 @@ export async function resolveSpeech(
       const label = VOICE_DEFAULTS[config.provider as keyof typeof VOICE_DEFAULTS]?.label ?? "Giọng nâng cao";
       const detail = speechErrorDetail(err);
       const detailSentence = /[.!?…]$/.test(detail) ? detail : `${detail}.`;
+      if (safeLang === "vi" && canUseNeuralTts()) {
+        try {
+          const local = await synthesizeLocalUrls(text, voice);
+          return {
+            urls: local.urls,
+            provider: local.provider,
+            revoke: local.revoke,
+            fallbackReason: `${label} tạm thời chưa đọc được: ${detailSentence} Em đã chuyển về giọng EduFlow Neural trên thiết bị.`,
+          };
+        } catch {
+          /* thử nguồn mặc định bên dưới */
+        }
+      }
       return {
         urls: speechUrls(text, voice, safeLang),
         provider: IS_STATIC ? "google" : "server",
@@ -127,6 +198,27 @@ export async function resolveSpeech(
       };
     }
   }
+
+  if (typeof window !== "undefined" && safeLang === "vi" && canUseNeuralTts()) {
+    try {
+      const local = await synthesizeLocalUrls(text, voice);
+      return {
+        urls: local.urls,
+        provider: local.provider,
+        revoke: local.revoke,
+      };
+    } catch (err) {
+      const detail = localErrorDetail(err);
+      const detailSentence = /[.!?…]$/.test(detail) ? detail : `${detail}.`;
+      return {
+        urls: speechUrls(text, voice, safeLang),
+        provider: IS_STATIC ? "google" : "server",
+        revoke: () => {},
+        fallbackReason: `Giọng EduFlow Neural tạm thời chưa đọc được: ${detailSentence} Em đã chuyển về giọng dự phòng.`,
+      };
+    }
+  }
+
   return {
     urls: speechUrls(text, voice, safeLang),
     provider: IS_STATIC ? "google" : "server",

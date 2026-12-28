@@ -49,10 +49,15 @@ import {
   type PreferredVoice,
 } from "@/lib/client";
 import { LEVEL_COOKIE } from "@/lib/constants";
+import {
+  NEURAL_APPROX_MB,
+  neuralStatusLabel,
+} from "@/lib/local-tts";
+import { useNeuralTtsStatus } from "@/lib/local-tts/use-neural-tts";
 import { docHref, lessonHref, quizHref } from "@/lib/paths";
 import { LEVEL_LABELS, PHASE_LABELS, estimateDuration } from "@/lib/speech";
 import { adaptSentence, adaptSentences, adaptTeacherText } from "@/lib/teacher-address";
-import { resolveSpeech, speechUrls, type ResolvedSpeech } from "@/lib/tts-url";
+import { resolveSpeech, willUseLocalNeural, type ResolvedSpeech } from "@/lib/tts-url";
 import { isVoiceConfigActive, readVoiceConfig } from "@/lib/voice-client";
 import type { BoardKind, LessonDetailDTO, Level, NoteDTO } from "@/lib/types";
 import { cn, formatMinutes } from "@/lib/utils";
@@ -122,6 +127,18 @@ export function Classroom({
   initialNotes: NoteDTO[];
 }) {
   const { toast } = useToast();
+  const neuralStatus = useNeuralTtsStatus();
+  const neuralDownloadNoticedRef = useRef(false);
+
+  useEffect(() => {
+    if (neuralStatus.phase === "downloading" && !neuralDownloadNoticedRef.current) {
+      neuralDownloadNoticedRef.current = true;
+      toast(
+        `Lần đầu, EduFlow tải giọng đọc tự nhiên (khoảng ${NEURAL_APPROX_MB} MB) một lần rồi lưu trên thiết bị. Em chờ một chút nhé!`,
+        "info",
+      );
+    }
+  }, [neuralStatus.phase, toast]);
 
   const [lesson, setLesson] = useState(initialLesson);
   const [currentIndex, setCurrentIndex] = useState(() => initialIndexFor(initialLesson));
@@ -154,7 +171,6 @@ export function Classroom({
   /* ─────────────────────────── Refs cho bộ phát ─────────────────────────── */
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const preloadRef = useRef<HTMLAudioElement | null>(null);
   const sentencesRef = useRef(initialLesson.sentences);
   const lessonIdRef = useRef(initialLesson.id);
   const langRef = useRef(initialLesson.language);
@@ -505,28 +521,17 @@ export function Classroom({
       const nextRaw = sentencesRef.current[index + 1];
       if (!nextRaw) return;
       const next = adaptSentence(nextRaw, voiceChoice === "co" ? "co" : "thay");
-      const customActive = typeof window !== "undefined" && isVoiceConfigActive(readVoiceConfig());
-      if (customActive) {
-        const promise = resolveSpeech(next.text, voiceChoice, lang);
-        promise.catch(() => {});
-        prefetchRef.current = {
-          index: index + 1,
-          text: next.text,
-          voice: voiceChoice,
-          lang,
-          promise,
-        };
-        return;
-      }
-      try {
-        const firstUrl = speechUrls(next.text, voiceChoice, lang)[0];
-        if (!firstUrl) return;
-        const pre = new Audio(firstUrl);
-        pre.preload = "auto";
-        preloadRef.current = pre;
-      } catch {
-        /* trình duyệt không cho tạo Audio */
-      }
+      // Tổng hợp trước câu kế tiếp: với giọng trên thiết bị, worker xử lý ngay
+      // trong lúc câu hiện tại đang phát; với máy chủ / Google TTS chỉ trả URL.
+      const promise = resolveSpeech(next.text, voiceChoice, lang);
+      promise.catch(() => {});
+      prefetchRef.current = {
+        index: index + 1,
+        text: next.text,
+        voice: voiceChoice,
+        lang,
+        promise,
+      };
     },
     [discardPrefetch],
   );
@@ -581,6 +586,15 @@ export function Classroom({
       clearEndTimer();
       cancelSpeech();
       releaseChunks();
+      // Dừng ngay âm thanh cũ (đổi câu / đổi thầy–cô khi đang phát) để không nghe lẫn giọng trước.
+      const previousAudio = audioRef.current;
+      if (previousAudio) {
+        try {
+          previousAudio.pause();
+        } catch {
+          /* bỏ qua */
+        }
+      }
 
       idxRef.current = index;
       setCurrentIndex(index);
@@ -627,7 +641,11 @@ export function Classroom({
       }
 
       const customActive = typeof window !== "undefined" && isVoiceConfigActive(readVoiceConfig());
-      const watchdogMs = customActive ? 28_000 : 14_000;
+      const watchdogMs = customActive
+        ? 28_000
+        : willUseLocalNeural(lang)
+          ? 150_000
+          : 14_000;
 
       // Nếu giọng đọc treo quá lâu → chuyển sang giọng trình duyệt / phụ đề.
       watchdogRef.current = setTimeout(() => {
@@ -1087,11 +1105,18 @@ export function Classroom({
 
   /* ─────────────────────────── Giao diện ─────────────────────────── */
 
+  const neuralLoading =
+    playing &&
+    engineMode === "loading" &&
+    (neuralStatus.phase === "downloading" ||
+      neuralStatus.phase === "unpacking" ||
+      neuralStatus.phase === "starting");
+
   const statusNode = playing ? (
     engineMode === "loading" ? (
       <>
         <Loader2 className="size-3 animate-spin text-brand" aria-hidden />
-        Đang lấy giọng đọc…
+        {neuralLoading ? neuralStatusLabel(neuralStatus) : "Đang lấy giọng đọc…"}
       </>
     ) : engineMode === "speech" ? (
       <>
@@ -1134,12 +1159,24 @@ export function Classroom({
 
   const hint =
     playing && engineMode === "loading"
-      ? { icon: Info, warn: false, text: `${teacher.role} đang lấy giọng đọc cho câu này…` }
+      ? neuralLoading
+        ? neuralStatus.phase === "downloading"
+          ? {
+              icon: Info,
+              warn: false,
+              text: `Lần đầu EduFlow tải giọng đọc tự nhiên (khoảng ${NEURAL_APPROX_MB} MB) một lần rồi lưu trên thiết bị. ${teacher.role} sẽ bắt đầu giảng ngay khi tải xong.`,
+            }
+          : {
+              icon: Info,
+              warn: false,
+              text: `${teacher.role} đang chuẩn bị giọng đọc tự nhiên trên thiết bị…`,
+            }
+        : { icon: Info, warn: false, text: `${teacher.role} đang lấy giọng đọc cho câu này…` }
       : playing && engineMode === "speech"
         ? {
             icon: TriangleAlert,
             warn: true,
-            text: `Giọng đọc máy chủ tạm thời chưa phản hồi — ${teacher.roleLower} đang đọc bằng giọng tiếng Việt có sẵn trên trình duyệt của em.`,
+            text: `Giọng đọc tự nhiên tạm thời chưa phản hồi — ${teacher.roleLower} đang đọc bằng giọng tiếng Việt có sẵn trên trình duyệt của em.`,
           }
         : playing && engineMode === "silent"
           ? {
