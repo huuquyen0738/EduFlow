@@ -86,6 +86,12 @@ export function isVoiceConfigActive(config: VoiceConfig): boolean {
  * việc này tự động bằng khoá cá nhân của người học.
  */
 export const ELEVENLABS_VI_MODEL = "eleven_turbo_v2_5";
+/** Giọng Adam gốc (premade) của ElevenLabs — trầm ấm, đọc tiếng Việt tự nhiên và chạy được cả với gói Free. */
+export const ELEVENLABS_ADAM_VOICE_ID = "pNInz6obpgDQGcFmaJgB";
+/** Giọng Sarah (premade) của ElevenLabs — nữ nhẹ nhàng, dùng được cả gói Free. */
+export const ELEVENLABS_SARAH_VOICE_ID = "EXAVITQu4vr4xnSDxMaL";
+/** Giọng Adam đa ngôn ngữ của Microsoft Azure Speech — đọc tiếng Việt trầm ấm qua thẻ SSML lang. */
+export const AZURE_ADAM_MULTILINGUAL = "en-US-AdamMultilingualNeural";
 
 export interface ElevenLabsVietnamesePreset {
   role: "thay" | "co";
@@ -132,8 +138,8 @@ export const VOICE_DEFAULTS: Record<
   },
   elevenlabs: {
     label: "ElevenLabs",
-    thay: "JBFqnCBsd6RMkjVDRZzb",
-    co: "EXAVITQu4vr4xnSDxMaL",
+    thay: ELEVENLABS_ADAM_VOICE_ID,
+    co: ELEVENLABS_SARAH_VOICE_ID,
     model: ELEVENLABS_VI_MODEL,
     region: "",
   },
@@ -168,16 +174,20 @@ function base64ToArrayBuffer(b64: string): ArrayBuffer {
   return bytes.buffer;
 }
 
+type ClientVoiceStyle = "adam" | "natural" | "clear" | "energetic";
+
 interface SynthRequest {
   text: string;
   voice: "thay" | "co";
   lang: "vi" | "en";
   config: VoiceConfig;
-  style?: "natural" | "clear" | "energetic";
+  style?: ClientVoiceStyle;
   rate?: number;
 }
 
-const STYLE_INSTRUCTIONS: Record<"natural" | "clear" | "energetic", string> = {
+const STYLE_INSTRUCTIONS: Record<ClientVoiceStyle, string> = {
+  adam:
+    "Đọc bằng tiếng Việt giọng trầm ấm, dày, điềm tĩnh và truyền cảm như giọng kể chuyện Adam; ngắt nghỉ tự nhiên sau từng vế câu, rõ chữ và cuốn hút người học.",
   natural:
     "Đọc bằng tiếng Việt tự nhiên, ấm áp, truyền cảm, ngắt nghỉ nhẹ nhàng đúng dấu câu như giáo viên đang giảng trực tiếp cho học sinh.",
   clear:
@@ -186,11 +196,26 @@ const STYLE_INSTRUCTIONS: Record<"natural" | "clear" | "energetic", string> = {
     "Đọc bằng tiếng Việt tươi sáng, năng động, mạch lạc và gọn gàng như đang ôn nhanh trọng tâm bài học.",
 };
 
-const STYLE_SPEED_MULT: Record<"natural" | "clear" | "energetic", number> = {
-  natural: 0.95,
+const STYLE_SPEED_MULT: Record<ClientVoiceStyle, number> = {
+  adam: 0.94,
+  natural: 0.97,
   clear: 0.86,
   energetic: 1.06,
 };
+
+function elevenLabsVoiceSettings(style: ClientVoiceStyle) {
+  switch (style) {
+    case "adam":
+      return { stability: 0.58, similarity_boost: 0.82, style: 0.0, use_speaker_boost: true };
+    case "clear":
+      return { stability: 0.72, similarity_boost: 0.8, style: 0.0, use_speaker_boost: true };
+    case "energetic":
+      return { stability: 0.46, similarity_boost: 0.78, style: 0.08, use_speaker_boost: true };
+    case "natural":
+    default:
+      return { stability: 0.54, similarity_boost: 0.8, style: 0.0, use_speaker_boost: true };
+  }
+}
 
 /** Gọi nhà cung cấp đã chọn cho một đoạn văn bản ngắn, trả về audio MP3. */
 async function fetchProviderChunk({
@@ -198,7 +223,7 @@ async function fetchProviderChunk({
   voice,
   lang,
   config,
-  style = "natural",
+  style = "adam",
   rate = 1,
 }: SynthRequest): Promise<ArrayBuffer> {
   const provider = config.provider;
@@ -243,7 +268,11 @@ async function fetchProviderChunk({
           "xi-api-key": config.apiKey,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ text, model_id: model }),
+        body: JSON.stringify({
+          text,
+          model_id: model,
+          voice_settings: elevenLabsVoiceSettings(style),
+        }),
         signal: AbortSignal.timeout(25_000),
       },
     );
@@ -293,7 +322,14 @@ async function fetchProviderChunk({
   const name = (voice === "co" ? config.voiceCo : config.voiceThay) || autoName;
   const prosodyPct = Math.round((effectiveSpeed - 1) * 100);
   const prosodyRate = `${prosodyPct >= 0 ? "+" : ""}${prosodyPct}%`;
-  const ssml = `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${langTag}"><voice name="${escapeXml(name)}"><prosody rate="${prosodyRate}">${escapeXml(text)}</prosody></voice></speak>`;
+  const voiceLocaleMatch = /^([a-z]{2,3}-[A-Z]{2})\b/.exec(name);
+  const speakLang = voiceLocaleMatch ? voiceLocaleMatch[1] : langTag;
+  const prosodyBody = `<prosody rate="${prosodyRate}">${escapeXml(text)}</prosody>`;
+  const innerBody =
+    speakLang.toLowerCase() !== langTag.toLowerCase()
+      ? `<lang xml:lang="${langTag}">${prosodyBody}</lang>`
+      : prosodyBody;
+  const ssml = `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${speakLang}"><voice name="${escapeXml(name)}">${innerBody}</voice></speak>`;
   const res = await fetch(`https://${region}.tts.speech.microsoft.com/cognitiveservices/v1`, {
     method: "POST",
     headers: {
@@ -343,7 +379,7 @@ function elevenLabsErrorMessage(status: number, body: string): string {
     code === "paid_plan_required" ||
     /Free users cannot use library voices/i.test(apiMessage)
   ) {
-    return "Gói Free ElevenLabs chưa dùng được giọng thư viện (Thầy Trung Caha / Cô Kiều Linh) qua API. Thầy nâng cấp lên Starter trở lên, hoặc bấm “Dùng giọng đa ngôn ngữ có sẵn” để thử với gói Free nhé.";
+    return "Gói Free ElevenLabs chưa dùng được giọng thư viện (Thầy Trung Caha / Cô Kiều Linh) qua API. Thầy bấm “Dùng giọng Adam (hỗ trợ gói Free)” ngay bên dưới, hoặc nâng cấp lên Starter trở lên nhé.";
   }
   if (
     status === 401 ||
@@ -513,7 +549,7 @@ export async function synthesizeClientSpeech(
   lang: "vi" | "en",
   config: VoiceConfig,
   split: (text: string, max: number) => string[],
-  options?: { style?: "natural" | "clear" | "energetic"; rate?: number },
+  options?: { style?: ClientVoiceStyle; rate?: number },
 ): Promise<ClientSpeechResult> {
   if (!isVoiceConfigActive(config)) throw new Error("Chưa cấu hình giọng nói nâng cao");
   const provider = config.provider as Exclude<ClientVoiceProvider, "auto">;

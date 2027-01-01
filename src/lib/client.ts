@@ -99,7 +99,7 @@ export function onDueRefresh(handler: () => void): () => void {
 /* ── Tùy chọn giọng đọc / phong cách / tốc độ yêu thích (lưu trên trình duyệt) ── */
 
 export type PreferredVoice = "thay" | "co";
-export type VoiceStyle = "natural" | "clear" | "energetic";
+export type VoiceStyle = "adam" | "natural" | "clear" | "energetic";
 
 export interface VoiceStyleMeta {
   id: VoiceStyle;
@@ -116,12 +116,22 @@ export interface VoiceStyleMeta {
 
 export const VOICE_STYLES: readonly VoiceStyleMeta[] = [
   {
+    id: "adam",
+    label: "Adam · Trầm ấm truyền cảm",
+    shortLabel: "Adam trầm ấm",
+    hint: "Chất giọng trầm dày, ấm áp kiểu kể chuyện Adam, ngắt nghỉ điềm tĩnh (mặc định).",
+    speedMultiplier: 0.94,
+    ssmlRate: "-6%",
+    instruction:
+      "Đọc bằng tiếng Việt giọng trầm ấm, dày, điềm tĩnh và truyền cảm như giọng kể chuyện Adam; ngắt nghỉ tự nhiên sau từng vế câu, rõ chữ và cuốn hút người học.",
+  },
+  {
     id: "natural",
-    label: "Tự nhiên · Ấm áp",
+    label: "Tự nhiên · Gần gũi",
     shortLabel: "Tự nhiên",
-    hint: "Nhịp đọc vừa phải, ngắt nghỉ mềm mại như giáo viên đang trò chuyện (mặc định).",
-    speedMultiplier: 0.95,
-    ssmlRate: "-5%",
+    hint: "Nhịp đọc cân bằng, nhẹ nhàng như giáo viên đang trò chuyện trên lớp.",
+    speedMultiplier: 0.97,
+    ssmlRate: "-3%",
     instruction:
       "Đọc bằng tiếng Việt tự nhiên, ấm áp, truyền cảm, ngắt nghỉ nhẹ nhàng đúng dấu câu như giáo viên đang giảng trực tiếp cho học sinh.",
   },
@@ -151,7 +161,7 @@ export function getVoiceStyleMeta(style: VoiceStyle): VoiceStyleMeta {
   return VOICE_STYLES.find((s) => s.id === style) ?? VOICE_STYLES[0];
 }
 
-export function getEffectiveVoiceRate(rate: number, style: VoiceStyle = "natural"): number {
+export function getEffectiveVoiceRate(rate: number, style: VoiceStyle = "adam"): number {
   const safeRate = Number.isFinite(rate) ? rate : 1;
   const meta = getVoiceStyleMeta(style);
   return Math.round(Math.min(1.45, Math.max(0.65, safeRate * meta.speedMultiplier)) * 100) / 100;
@@ -211,12 +221,14 @@ export function setPreferredVoice(voice: PreferredVoice): void {
 }
 
 export function getPreferredVoiceStyle(): VoiceStyle {
-  if (typeof window === "undefined") return "natural";
+  if (typeof window === "undefined") return "adam";
   try {
     const raw = window.localStorage.getItem("husc-voice-style");
-    return raw === "clear" || raw === "energetic" || raw === "natural" ? raw : "natural";
+    return raw === "adam" || raw === "natural" || raw === "clear" || raw === "energetic"
+      ? raw
+      : "adam";
   } catch {
-    return "natural";
+    return "adam";
   }
 }
 

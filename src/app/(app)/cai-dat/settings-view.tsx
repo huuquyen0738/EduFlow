@@ -65,8 +65,11 @@ import {
 import { useNeuralTtsStatus } from "@/lib/local-tts/use-neural-tts";
 import { resolveSpeech } from "@/lib/tts-url";
 import {
+  AZURE_ADAM_MULTILINGUAL,
   clearVoiceConfig,
   DEFAULT_VOICE_CONFIG,
+  ELEVENLABS_ADAM_VOICE_ID,
+  ELEVENLABS_SARAH_VOICE_ID,
   ELEVENLABS_VI_MODEL,
   ELEVENLABS_VI_PRESETS,
   installVietnameseElevenLabsVoices,
@@ -81,11 +84,23 @@ import type { LearnerType, UserPublic } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const VOICE_PROVIDER_OPTIONS: { value: ClientVoiceProvider; label: string; hint: string }[] = [
-  { value: "auto", label: "Mặc định", hint: "EduFlow Neural trên thiết bị (không cần khoá)" },
-  { value: "openai", label: "OpenAI", hint: "gpt-4o-mini-tts — tự nhiên, giàu cảm xúc" },
-  { value: "elevenlabs", label: "ElevenLabs", hint: "Giọng Việt tự nhiên — tự cài khi lưu" },
+  {
+    value: "auto",
+    label: "Mặc định",
+    hint: "EduFlow Neural trên thiết bị — âm sắc Adam trầm ấm (không cần khoá)",
+  },
+  {
+    value: "elevenlabs",
+    label: "ElevenLabs",
+    hint: "Giọng Adam trầm ấm (hỗ trợ cả gói Free) & giọng Việt thư viện",
+  },
+  { value: "openai", label: "OpenAI", hint: "gpt-4o-mini-tts (onyx) — trầm ấm, giàu cảm xúc" },
+  {
+    value: "azure",
+    label: "Azure Speech",
+    hint: "Adam Multilingual & NamMinh / HoaiMy — tự nhiên",
+  },
   { value: "gcloud", label: "Google Cloud", hint: "vi-VN-Neural2 — giọng miền Bắc rõ ràng" },
-  { value: "azure", label: "Azure Speech", hint: "vi-VN-NamMinh / HoaiMy — ấm áp" },
 ];
 
 const RATES = [0.8, 1, 1.15, 1.3];
@@ -110,7 +125,7 @@ const PREVIEW_TEXT =
   "Chào em, mình cùng bắt đầu bài học hôm nay nhé. Học kỹ từng ý nhỏ, hiểu sâu cả bài lớn.";
 
 const getServerVoice = (): PreferredVoice => "thay";
-const getServerVoiceStyle = (): VoiceStyle => "natural";
+const getServerVoiceStyle = (): VoiceStyle => "adam";
 const getServerRate = (): number => 1;
 const getServerTheme = (): ThemeChoice => "light";
 
@@ -238,37 +253,30 @@ export function SettingsView({ user }: { user: UserPublic }) {
       return;
     }
 
-    let next: VoiceConfig = {
+    const next: VoiceConfig = {
       ...voiceCfg,
       apiKey,
       region: voiceCfg.region.trim(),
-      model: voiceCfg.model.trim(),
-      voiceThay: voiceCfg.voiceThay.trim(),
-      voiceCo: voiceCfg.voiceCo.trim(),
+      model:
+        voiceCfg.provider === "elevenlabs"
+          ? voiceCfg.model.trim() || ELEVENLABS_VI_MODEL
+          : voiceCfg.model.trim(),
+      voiceThay:
+        voiceCfg.provider === "elevenlabs"
+          ? voiceCfg.voiceThay.trim() || ELEVENLABS_ADAM_VOICE_ID
+          : voiceCfg.voiceThay.trim(),
+      voiceCo:
+        voiceCfg.provider === "elevenlabs"
+          ? voiceCfg.voiceCo.trim() || ELEVENLABS_SARAH_VOICE_ID
+          : voiceCfg.voiceCo.trim(),
     };
-    const needsViVoices =
-      next.provider === "elevenlabs" && (!next.voiceThay || !next.voiceCo);
-    if (needsViVoices) {
-      setPreviewError(null);
-      stopPreview();
-      setVoiceBusy(true);
-      try {
-        const installed = await installVietnameseElevenLabsVoices(apiKey);
-        next = withVietnameseVoices(next, installed, false);
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : "Chưa cài được giọng Việt ElevenLabs.";
-        setPreviewError(msg);
-        toast(msg, "error");
-        return;
-      } finally {
-        setVoiceBusy(false);
-      }
-    }
 
     setVoiceCfg(next);
     saveVoiceConfig(next);
     toast(
-      `Đã lưu giọng ${voiceDefaults?.label ?? "AI"}. Em bấm “Nghe thử giọng đọc” để cảm nhận nhé.`,
+      next.provider === "elevenlabs" && next.voiceThay === ELEVENLABS_ADAM_VOICE_ID
+        ? "Đã lưu giọng Adam (ElevenLabs). Em bấm “Nghe thử giọng đọc” để cảm nhận nhé."
+        : `Đã lưu giọng ${voiceDefaults?.label ?? "AI"}. Em bấm “Nghe thử giọng đọc” để cảm nhận nhé.`,
       "success",
     );
   }
@@ -301,7 +309,7 @@ export function SettingsView({ user }: { user: UserPublic }) {
     }
   }
 
-  function handleUseElevenLabsMultilingual() {
+  function handleUseElevenLabsAdam() {
     if (voiceBusy) return;
     const apiKey = voiceCfg.apiKey.trim();
     if (!apiKey) {
@@ -314,14 +322,16 @@ export function SettingsView({ user }: { user: UserPublic }) {
       apiKey,
       region: "",
       model: ELEVENLABS_VI_MODEL,
-      voiceThay: VOICE_DEFAULTS.elevenlabs.thay,
-      voiceCo: VOICE_DEFAULTS.elevenlabs.co,
+      voiceThay: ELEVENLABS_ADAM_VOICE_ID,
+      voiceCo: ELEVENLABS_SARAH_VOICE_ID,
     };
     setVoiceCfg(next);
     saveVoiceConfig(next);
+    setPreferredVoice("thay");
+    setPreferredVoiceStyle("adam");
     setPreviewError(null);
     toast(
-      "Đã lưu giọng đa ngôn ngữ ElevenLabs (George · Sarah). Em bấm “Nghe thử giọng đọc” nhé — giọng đọc tiếng Việt có thể còn dấu giọng tiếng Anh nhẹ.",
+      "Đã chọn giọng Adam trầm ấm (ElevenLabs · hỗ trợ cả gói Free). Em bấm “Nghe thử giọng đọc” nhé!",
       "success",
     );
   }
@@ -1023,7 +1033,14 @@ export function SettingsView({ user }: { user: UserPublic }) {
                         {selected ? <Check className="size-2.5" strokeWidth={3.4} /> : null}
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block text-[13px] font-semibold text-ink">{st.label}</span>
+                        <span className="flex flex-wrap items-center gap-1.5 text-[13px] font-semibold text-ink">
+                          {st.label}
+                          {st.id === "adam" ? (
+                            <span className="rounded-full bg-brand-soft px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.06em] text-brand">
+                              Mặc định
+                            </span>
+                          ) : null}
+                        </span>
                         <span className="mt-0.5 block text-[11.5px] leading-relaxed text-muted">
                           {st.hint}
                         </span>
@@ -1347,57 +1364,102 @@ export function SettingsView({ user }: { user: UserPublic }) {
             {voiceCfg.provider === "elevenlabs" ? (
               <div className="rounded-2xl border border-brand/25 bg-brand-soft/45 p-3.5 sm:p-4">
                 <p className="text-xs font-semibold uppercase tracking-[0.12em] text-brand">
-                  Giọng Việt tự nhiên có sẵn
+                  Giọng Adam &amp; Giọng Việt ElevenLabs
                 </p>
-                <div className="mt-2 grid gap-2 text-xs leading-relaxed text-ink-2 sm:grid-cols-2">
-                  {(["thay", "co"] as const).map((role) => {
-                    const preset = ELEVENLABS_VI_PRESETS[role];
-                    return (
-                      <div key={role} className="rounded-xl bg-surface/75 px-3 py-2">
-                        <span className="block text-[13px] font-semibold text-ink">
-                          {preset.teacher}
-                        </span>
-                        <span className="mt-0.5 block">
-                          {preset.label} · {preset.accent}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-                <div className="mt-3 flex flex-wrap items-center gap-2.5">
+                <div className="mt-2.5 flex flex-wrap items-center gap-2.5">
                   <button
                     type="button"
-                    onClick={() => void handleInstallVietnameseVoices()}
+                    onClick={handleUseElevenLabsAdam}
                     disabled={voiceBusy || !voiceCfg.apiKey.trim()}
-                    className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-brand/40 bg-surface px-4 text-sm font-semibold text-brand transition hover:border-brand active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    {voiceBusy ? (
-                      <Loader2 className="size-4 animate-spin" aria-hidden />
-                    ) : (
-                      <Sparkles className="size-4" aria-hidden />
-                    )}
-                    {voiceBusy ? "Đang cài giọng Việt…" : "Cài giọng Việt tự nhiên"}
-                  </button>
-                  <span className="text-[11px] leading-relaxed text-muted">
-                    Tự thêm 2 giọng vào tài khoản ElevenLabs, điền voice ID và lưu cấu hình. Cần gói
-                    Starter trở lên và khoá có quyền Voices (Read &amp; Write).
-                  </span>
-                </div>
-                <div className="mt-3 flex flex-wrap items-center gap-2.5 border-t border-brand/15 pt-3">
-                  <button
-                    type="button"
-                    onClick={handleUseElevenLabsMultilingual}
-                    disabled={voiceBusy || !voiceCfg.apiKey.trim()}
-                    className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-line bg-surface px-4 text-sm font-semibold text-ink-2 transition hover:border-line-strong hover:text-ink active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-ink shadow-sm transition hover:bg-primary-hover active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <Waves className="size-4" aria-hidden />
-                    Dùng giọng đa ngôn ngữ có sẵn
+                    Dùng giọng Adam (hỗ trợ gói Free)
                   </button>
-                  <span className="text-[11px] leading-relaxed text-muted">
-                    George · Sarah — chạy được với gói Free; đọc tiếng Việt nhưng có thể còn dấu giọng
-                    tiếng Anh nhẹ.
+                  <span className="text-[11px] leading-relaxed text-ink-2">
+                    Giọng <strong>Adam</strong> trầm ấm nổi tiếng (eleven_turbo_v2_5) — chạy được
+                    ngay cả với khoá ElevenLabs Free, chỉ cần quyền Text to Speech.
                   </span>
                 </div>
+
+                <div className="mt-3.5 border-t border-brand/15 pt-3">
+                  <p className="text-[11px] font-semibold text-ink-2">
+                    Tuỳ chọn giọng thư viện bản địa (cần gói Starter trở lên):
+                  </p>
+                  <div className="mt-2 grid gap-2 text-xs leading-relaxed text-ink-2 sm:grid-cols-2">
+                    {(["thay", "co"] as const).map((role) => {
+                      const preset = ELEVENLABS_VI_PRESETS[role];
+                      return (
+                        <div key={role} className="rounded-xl bg-surface/75 px-3 py-2">
+                          <span className="block text-[13px] font-semibold text-ink">
+                            {preset.teacher}
+                          </span>
+                          <span className="mt-0.5 block">
+                            {preset.label} · {preset.accent}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div className="mt-2.5 flex flex-wrap items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => void handleInstallVietnameseVoices()}
+                      disabled={voiceBusy || !voiceCfg.apiKey.trim()}
+                      className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-brand/40 bg-surface px-3.5 text-xs font-semibold text-brand transition hover:border-brand active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {voiceBusy ? (
+                        <Loader2 className="size-3.5 animate-spin" aria-hidden />
+                      ) : (
+                        <Sparkles className="size-3.5" aria-hidden />
+                      )}
+                      {voiceBusy ? "Đang cài giọng Việt…" : "Cài giọng Việt thư viện"}
+                    </button>
+                    <span className="text-[11px] leading-relaxed text-muted">
+                      Cần gói trả phí Starter+ và bật quyền Voices (Read &amp; Write) trên khoá API.
+                    </span>
+                  </div>
+                </div>
+              </div>
+            ) : null}
+
+            {voiceCfg.provider === "azure" ? (
+              <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-brand/25 bg-brand-soft/40 px-3.5 py-3 text-xs">
+                <span className="font-semibold text-ink">Chọn nhanh giọng Azure:</span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateVoiceCfg({
+                      voiceThay: AZURE_ADAM_MULTILINGUAL,
+                      voiceCo: VOICE_DEFAULTS.azure.co,
+                    })
+                  }
+                  className={cn(
+                    "rounded-full border px-3 py-1.5 font-semibold transition",
+                    voiceCfg.voiceThay === AZURE_ADAM_MULTILINGUAL
+                      ? "border-brand bg-primary text-primary-ink"
+                      : "border-line bg-surface text-ink-2 hover:border-brand/40 hover:text-brand",
+                  )}
+                >
+                  Adam Multilingual (trầm ấm)
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateVoiceCfg({
+                      voiceThay: VOICE_DEFAULTS.azure.thay,
+                      voiceCo: VOICE_DEFAULTS.azure.co,
+                    })
+                  }
+                  className={cn(
+                    "rounded-full border px-3 py-1.5 font-semibold transition",
+                    !voiceCfg.voiceThay || voiceCfg.voiceThay === VOICE_DEFAULTS.azure.thay
+                      ? "border-brand bg-primary text-primary-ink"
+                      : "border-line bg-surface text-ink-2 hover:border-brand/40 hover:text-brand",
+                  )}
+                >
+                  Nam Minh · Hoài My (bản địa)
+                </button>
               </div>
             ) : null}
 
@@ -1442,7 +1504,7 @@ export function SettingsView({ user }: { user: UserPublic }) {
                       onChange={(e) => updateVoiceCfg({ voiceThay: e.target.value })}
                       placeholder={
                         voiceCfg.provider === "elevenlabs"
-                          ? "Để trống — tự cài Trung Caha"
+                          ? `${ELEVENLABS_ADAM_VOICE_ID} (Adam — mặc định)`
                           : voiceDefaults.thay
                       }
                       className="h-12 w-full rounded-2xl border border-line bg-surface px-4 text-[0.95rem] font-medium text-ink outline-none transition placeholder:font-normal focus:border-brand focus:ring-4 focus:ring-brand/12"
@@ -1458,7 +1520,7 @@ export function SettingsView({ user }: { user: UserPublic }) {
                       onChange={(e) => updateVoiceCfg({ voiceCo: e.target.value })}
                       placeholder={
                         voiceCfg.provider === "elevenlabs"
-                          ? "Để trống — tự cài Kiều Linh"
+                          ? `${ELEVENLABS_SARAH_VOICE_ID} (Sarah — mặc định)`
                           : voiceDefaults.co
                       }
                       className="h-12 w-full rounded-2xl border border-line bg-surface px-4 text-[0.95rem] font-medium text-ink outline-none transition placeholder:font-normal focus:border-brand focus:ring-4 focus:ring-brand/12"
@@ -1467,14 +1529,14 @@ export function SettingsView({ user }: { user: UserPublic }) {
                 </div>
                 <p className="text-[11px] leading-relaxed text-muted">
                   {voiceCfg.provider === "elevenlabs"
-                    ? "Để trống ô giọng, EduFlow sẽ tự cài giọng Việt vào tài khoản ElevenLabs của em khi lưu. "
+                    ? "Để trống ô giọng để dùng ngay giọng Adam & Sarah (hỗ trợ cả gói Free, chỉ cần quyền Text to Speech). "
                     : "Để trống các ô giọng / model để dùng mặc định gợi ý. "}
-                  Lớp học sẽ tự quay về giọng mặc định nếu nhà cung cấp báo lỗi hoặc hết hạn khoá.
+                  Lớp học sẽ tự quay về giọng mặc định trên thiết bị nếu nhà cung cấp báo lỗi hoặc hết hạn khoá.
                   {voiceCfg.provider === "gcloud"
                     ? " Với Google Cloud, em cần bật Cloud Text-to-Speech API và cho phép khoá gọi từ trình duyệt."
                     : ""}
                   {voiceCfg.provider === "elevenlabs"
-                    ? " Gói Free của ElevenLabs chưa dùng được giọng thư viện (giọng Việt) qua API — cần gói Starter trở lên; có thể bấm “Dùng giọng đa ngôn ngữ có sẵn” để thử với gói Free. Khoá hợp lệ bắt đầu bằng sk_..., cần quyền Text to Speech (và Voices Read & Write để tự cài giọng); Key ID 64 ký tự không gọi được API."
+                    ? " Khoá hợp lệ bắt đầu bằng sk_... (Key ID 64 ký tự không gọi được API)."
                     : ""}
                 </p>
               </>

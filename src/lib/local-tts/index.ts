@@ -11,6 +11,7 @@ import {
   NEURAL_CACHE_NAME,
   NEURAL_TOTAL_BYTES,
   type NeuralSynthResult,
+  type NeuralVoiceTone,
   type NeuralWorkerRequest,
   type NeuralWorkerResponse,
 } from "./protocol";
@@ -342,7 +343,7 @@ export function prepareNeuralTts(): Promise<void> {
 export async function synthesizeNeuralSpeech(
   text: string,
   voice: "thay" | "co",
-  options?: { speed?: number },
+  options?: { speed?: number; tone?: NeuralVoiceTone },
 ): Promise<NeuralSynthResult> {
   const clean = text.replace(/\s+/g, " ").trim();
   if (!clean) throw new Error("Văn bản rỗng.");
@@ -352,6 +353,7 @@ export async function synthesizeNeuralSpeech(
   const id = nextRequestId;
   nextRequestId += 1;
   const speed = Math.min(1.5, Math.max(0.5, options?.speed ?? 1));
+  const tone: NeuralVoiceTone = options?.tone === "adam" ? "adam" : "neutral";
   return new Promise<NeuralSynthResult>((resolve, reject) => {
     pendingSynth.set(id, { resolve, reject });
     const request: NeuralWorkerRequest = {
@@ -360,6 +362,7 @@ export async function synthesizeNeuralSpeech(
       text: clean,
       voice: voice === "co" ? 0 : 1,
       speed,
+      tone,
     };
     try {
       currentWorker.postMessage(request);
@@ -428,4 +431,4 @@ export function retryNeuralTts(): Promise<void> {
   return prepareNeuralTts();
 }
 
-export type { NeuralSynthResult };
+export type { NeuralSynthResult, NeuralVoiceTone };

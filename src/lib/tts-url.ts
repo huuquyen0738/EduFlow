@@ -13,7 +13,7 @@
  */
 import { IS_STATIC } from "./runtime";
 import { getEffectiveVoiceRate, getPreferredRate, getPreferredVoiceStyle, type VoiceStyle } from "./client";
-import { canUseNeuralTts, synthesizeNeuralSpeech } from "./local-tts";
+import { canUseNeuralTts, synthesizeNeuralSpeech, type NeuralVoiceTone } from "./local-tts";
 import {
   isVoiceConfigActive,
   readVoiceConfig,
@@ -113,6 +113,7 @@ async function synthesizeLocalUrls(
   text: string,
   voice: "thay" | "co",
   speed: number,
+  tone: NeuralVoiceTone,
 ): Promise<LocalResolvedSpeech> {
   const chunks = splitSpeechText(text, NEURAL_CHUNK_MAX);
   if (chunks.length === 0) throw new Error("Văn bản rỗng.");
@@ -128,7 +129,7 @@ async function synthesizeLocalUrls(
   };
   try {
     for (const chunk of chunks) {
-      const { wav } = await synthesizeNeuralSpeech(chunk, voice, { speed });
+      const { wav } = await synthesizeNeuralSpeech(chunk, voice, { speed, tone });
       if (!wav || wav.byteLength < 256) throw new Error("Giọng đọc không trả về âm thanh hợp lệ.");
       urls.push(URL.createObjectURL(new Blob([wav], { type: "audio/wav" })));
     }
@@ -170,9 +171,10 @@ export async function resolveSpeech(
   options?: { style?: VoiceStyle; rate?: number },
 ): Promise<ResolvedSpeech> {
   const safeLang: "vi" | "en" = lang === "en" ? "en" : "vi";
-  const style = options?.style ?? (typeof window !== "undefined" ? getPreferredVoiceStyle() : "natural");
+  const style = options?.style ?? (typeof window !== "undefined" ? getPreferredVoiceStyle() : "adam");
   const rate = options?.rate ?? (typeof window !== "undefined" ? getPreferredRate() : 1);
   const neuralSpeed = getEffectiveVoiceRate(rate, style);
+  const neuralTone: NeuralVoiceTone = style === "adam" ? "adam" : "neutral";
   const config = readVoiceConfig();
   if (typeof window !== "undefined" && isVoiceConfigActive(config)) {
     try {
@@ -192,7 +194,7 @@ export async function resolveSpeech(
       const detailSentence = /[.!?…]$/.test(detail) ? detail : `${detail}.`;
       if (safeLang === "vi" && canUseNeuralTts()) {
         try {
-          const local = await synthesizeLocalUrls(text, voice, neuralSpeed);
+          const local = await synthesizeLocalUrls(text, voice, neuralSpeed, neuralTone);
           return {
             urls: local.urls,
             provider: local.provider,
@@ -216,7 +218,7 @@ export async function resolveSpeech(
 
   if (typeof window !== "undefined" && safeLang === "vi" && canUseNeuralTts()) {
     try {
-      const local = await synthesizeLocalUrls(text, voice, neuralSpeed);
+      const local = await synthesizeLocalUrls(text, voice, neuralSpeed, neuralTone);
       return {
         urls: local.urls,
         provider: local.provider,

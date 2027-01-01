@@ -34,7 +34,7 @@ const PROVIDER_DEFAULTS: Record<
   azure: { thay: "vi-VN-NamMinhNeural", co: "vi-VN-HoaiMyNeural" },
   googlecloud: { thay: "vi-VN-Neural2-D", co: "vi-VN-Neural2-A" },
   openai: { thay: "onyx", co: "nova" },
-  elevenlabs: { thay: "JBFqnCBsd6RMkjVDRZzb", co: "EXAVITQu4vr4xnSDxMaL" },
+  elevenlabs: { thay: "pNInz6obpgDQGcFmaJgB", co: "EXAVITQu4vr4xnSDxMaL" },
   fpt: { thay: "leminh", co: "banmai" },
 };
 
@@ -195,7 +195,14 @@ async function synthesizeAzure(
   region: string,
 ): Promise<Buffer> {
   const langTag = lang === "en" ? "en-US" : "vi-VN";
-  const ssml = `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${langTag}"><voice name="${escapeXml(voiceName)}"><prosody rate="0%">${escapeXml(text)}</prosody></voice></speak>`;
+  const voiceLocaleMatch = /^([a-z]{2,3}-[A-Z]{2})\b/.exec(voiceName);
+  const speakLang = voiceLocaleMatch ? voiceLocaleMatch[1] : langTag;
+  const prosodyBody = `<prosody rate="-4%">${escapeXml(text)}</prosody>`;
+  const innerBody =
+    speakLang.toLowerCase() !== langTag.toLowerCase()
+      ? `<lang xml:lang="${langTag}">${prosodyBody}</lang>`
+      : prosodyBody;
+  const ssml = `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${speakLang}"><voice name="${escapeXml(voiceName)}">${innerBody}</voice></speak>`;
   const res = await fetch(`https://${region}.tts.speech.microsoft.com/cognitiveservices/v1`, {
     method: "POST",
     headers: {
@@ -263,7 +270,7 @@ async function synthesizeOpenAI(
       ...(model.startsWith("gpt-4o")
         ? {
             instructions:
-              "Đọc bằng tiếng Việt tự nhiên, ấm áp, truyền cảm, ngắt nghỉ nhẹ nhàng đúng dấu câu như giáo viên đang giảng trực tiếp cho học sinh.",
+              "Đọc bằng tiếng Việt giọng trầm ấm, dày, điềm tĩnh và truyền cảm như giọng kể chuyện Adam; ngắt nghỉ tự nhiên sau từng vế câu, rõ chữ và cuốn hút người học.",
           }
         : {}),
     }),
@@ -290,7 +297,16 @@ async function synthesizeElevenLabs(
         "xi-api-key": key,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ text, model_id: model }),
+      body: JSON.stringify({
+        text,
+        model_id: model,
+        voice_settings: {
+          stability: 0.58,
+          similarity_boost: 0.82,
+          style: 0.0,
+          use_speaker_boost: true,
+        },
+      }),
       signal: AbortSignal.timeout(25_000),
       cache: "no-store",
     },

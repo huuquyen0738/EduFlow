@@ -31,9 +31,18 @@ export interface NeuralAssetUrls {
   wasmUrl: string;
 }
 
+export type NeuralVoiceTone = "adam" | "neutral";
+
 export type NeuralWorkerRequest =
   | { type: "init"; cacheName: string; assets: NeuralAssetUrls }
-  | { type: "synth"; id: number; text: string; voice: 0 | 1; speed: number };
+  | {
+      type: "synth";
+      id: number;
+      text: string;
+      voice: 0 | 1;
+      speed: number;
+      tone?: NeuralVoiceTone;
+    };
 
 export type NeuralWorkerResponse =
   | {

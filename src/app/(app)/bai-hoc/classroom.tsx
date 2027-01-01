@@ -77,7 +77,7 @@ interface ProgressSaveResponse {
 const LEVELS: Level[] = ["easy", "normal", "deep"];
 const RATES = [0.8, 1, 1.15, 1.3];
 const getServerVoice = (): PreferredVoice => "thay";
-const getServerVoiceStyle = (): VoiceStyle => "natural";
+const getServerVoiceStyle = (): VoiceStyle => "adam";
 const getServerRate = (): number => 1;
 
 const GESTURE_BY_KIND: Record<BoardKind, TeacherGesture> = {
@@ -199,7 +199,7 @@ export function Classroom({
   const lastUiTickRef = useRef(0);
   const engineModeRef = useRef<EngineMode>("idle");
   const voiceRef = useRef<PreferredVoice>("thay");
-  const voiceStyleRef = useRef<VoiceStyle>("natural");
+  const voiceStyleRef = useRef<VoiceStyle>("adam");
   const rateRef = useRef(1);
   const bakedRateRef = useRef(false);
   const supportsSpeechRef = useRef(false);
@@ -437,8 +437,18 @@ export function Classroom({
           const u = new SpeechSynthesisUtterance(s.text);
           u.voice = browserVoiceRef.current;
           u.lang = browserVoiceRef.current.lang || (langRef.current === "en" ? "en-US" : "vi-VN");
-          u.rate = Math.min(2, Math.max(0.5, currentRate));
-          u.pitch = langRef.current === "en" ? 1 : voiceRef.current === "thay" ? 0.82 : 1.04;
+          const isAdamMale = voiceRef.current === "thay" && voiceStyleRef.current === "adam";
+          u.rate = Math.min(2, Math.max(0.5, isAdamMale ? currentRate * 0.94 : currentRate));
+          u.pitch =
+            langRef.current === "en"
+              ? isAdamMale
+                ? 0.88
+                : 1
+              : voiceRef.current === "thay"
+                ? isAdamMale
+                  ? 0.78
+                  : 0.84
+                : 1.04;
           u.onend = () => {
             if (token === tokenRef.current && playingRef.current) finishRef.current();
           };

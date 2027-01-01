@@ -16,6 +16,7 @@ import {
   NEURAL_ASSET_RAW_SIZES,
   NEURAL_ASSET_SIZES,
   type NeuralAssetUrls,
+  type NeuralVoiceTone,
   type NeuralWorkerRequest,
   type NeuralWorkerResponse,
 } from "./protocol";
@@ -363,10 +364,132 @@ function encodeWav(samples: Float32Array, sampleRate: number): ArrayBuffer {
   return buffer;
 }
 
+/**
+ * Nội suy bậc ba Catmull-Rom 4 điểm để đổi nhẹ cao độ + âm sắc thanh quản (formant)
+ * mượt mà, không tạo tiếng kim loại như FFT phase-vocoder. Khi kết hợp với việc bù tốc độ
+ * trực tiếp ở đầu vào `speed` của model Kokoro, giọng nam trầm và dày hơn kiểu Adam
+ * nhưng tốc độ nói thực tế vẫn giữ nguyên.
+ */
+function resampleCatmullRom(src: Float32Array, pitchScale: number): Float32Array {
+  if (src.length < 4 || Math.abs(pitchScale - 1) < 0.002) return src;
+  const outLength = Math.max(1, Math.round(src.length / pitchScale));
+  const out = new Float32Array(outLength);
+  const last = src.length - 1;
+  for (let i = 0; i < outLength; i += 1) {
+    const pos = i * pitchScale;
+    const idx = Math.floor(pos);
+    const frac = pos - idx;
+    const y0 = src[Math.max(0, idx - 1)] ?? 0;
+    const y1 = src[Math.min(last, idx)] ?? 0;
+    const y2 = src[Math.min(last, idx + 1)] ?? 0;
+    const y3 = src[Math.min(last, idx + 2)] ?? 0;
+    const c0 = y1;
+    const c1 = 0.5 * (y2 - y0);
+    const c2 = y0 - 2.5 * y1 + 2 * y2 - 0.5 * y3;
+    const c3 = 0.5 * (y3 - y0) + 1.5 * (y1 - y2);
+    out[i] = ((c3 * frac + c2) * frac + c1) * frac + c0;
+  }
+  return out;
+}
+
+function runBiquad(
+  samples: Float32Array,
+  b0: number,
+  b1: number,
+  b2: number,
+  a1: number,
+  a2: number,
+): void {
+  let z1 = 0;
+  let z2 = 0;
+  for (let i = 0; i < samples.length; i += 1) {
+    const x = samples[i] ?? 0;
+    const y = b0 * x + z1;
+    z1 = b1 * x - a1 * y + z2;
+    z2 = b2 * x - a2 * y;
+    samples[i] = Number.isFinite(y) ? y : 0;
+  }
+}
+
+function applyHighPass(samples: Float32Array, freq: number, q = 0.7071): void {
+  const w0 = (2 * Math.PI * freq) / SAMPLE_RATE;
+  const cosw = Math.cos(w0);
+  const sinw = Math.sin(w0);
+  const alpha = sinw / (2 * q);
+  const a0 = 1 + alpha;
+  runBiquad(
+    samples,
+    (1 + cosw) / 2 / a0,
+    -(1 + cosw) / a0,
+    (1 + cosw) / 2 / a0,
+    (-2 * cosw) / a0,
+    (1 - alpha) / a0,
+  );
+}
+
+function applyPeakingEq(samples: Float32Array, freq: number, dbGain: number, q: number): void {
+  if (Math.abs(dbGain) < 0.05) return;
+  const a = Math.pow(10, dbGain / 40);
+  const w0 = (2 * Math.PI * freq) / SAMPLE_RATE;
+  const cosw = Math.cos(w0);
+  const sinw = Math.sin(w0);
+  const alpha = sinw / (2 * q);
+  const a0 = 1 + alpha / a;
+  runBiquad(
+    samples,
+    (1 + alpha * a) / a0,
+    (-2 * cosw) / a0,
+    (1 - alpha * a) / a0,
+    (-2 * cosw) / a0,
+    (1 - alpha / a) / a0,
+  );
+}
+
+/** Vuốt biên âm thanh mềm (cosine fade) để ghép câu hoàn toàn không có tiếng lạch cạch. */
+function smoothChunkEdges(samples: Float32Array): void {
+  const fadeIn = Math.min(Math.round(SAMPLE_RATE * 0.008), Math.floor(samples.length / 4));
+  const fadeOut = Math.min(Math.round(SAMPLE_RATE * 0.012), Math.floor(samples.length / 4));
+  for (let i = 0; i < fadeIn; i += 1) {
+    const g = 0.5 * (1 - Math.cos((Math.PI * i) / fadeIn));
+    samples[i] = (samples[i] ?? 0) * g;
+  }
+  for (let i = 0; i < fadeOut; i += 1) {
+    const idx = samples.length - 1 - i;
+    const g = 0.5 * (1 - Math.cos((Math.PI * i) / fadeOut));
+    samples[idx] = (samples[idx] ?? 0) * g;
+  }
+}
+
+/**
+ * Tinh chỉnh âm sắc kiểu phòng thu "Adam narrator": cắt ù siêu trầm, tăng độ ấm dày
+ * vùng ngực (155 Hz), giữ độ rõ thanh điệu tiếng Việt (2.9 kHz) và làm mượt âm gió (6.6 kHz).
+ */
+function applyAdamWarmth(samples: Float32Array, isMale: boolean): void {
+  applyHighPass(samples, 72, 0.7071);
+  if (isMale) {
+    applyPeakingEq(samples, 155, 2.7, 0.85);
+    applyPeakingEq(samples, 2900, 1.0, 0.95);
+    applyPeakingEq(samples, 6600, -1.8, 0.85);
+  } else {
+    applyPeakingEq(samples, 205, 1.4, 0.9);
+    applyPeakingEq(samples, 3100, 0.8, 0.95);
+    applyPeakingEq(samples, 6800, -1.4, 0.85);
+  }
+}
+
 async function synthesize(message: Extract<NeuralWorkerRequest, { type: "synth" }>) {
   const { session, dictionary } = await ensureEngine();
   const parts = splitLongText(message.text);
   if (parts.length === 0) throw new Error("Văn bản rỗng.");
+
+  const tone: NeuralVoiceTone = message.tone === "adam" ? "adam" : "neutral";
+  const isMale = message.voice === 1;
+  // Hạ nhẹ âm sắc ~4.5% cho giọng nam ở chế độ Adam, đồng thời bù đúng tỉ lệ vào speed của model
+  // để tốc độ đọc thực tế không bị chậm lê thê.
+  const pitchScale = tone === "adam" && isMale ? 0.955 : 1;
+  const requestedSpeed = Math.min(1.5, Math.max(0.5, message.speed || 1));
+  const modelSpeed = Math.min(1.5, Math.max(0.5, requestedSpeed / pitchScale));
+  const pauseSamples = Math.round(SAMPLE_RATE * (tone === "adam" ? 0.13 : 0.06));
 
   const pieces: Float32Array[] = [];
   let totalSamples = 0;
@@ -379,7 +502,7 @@ async function synthesize(message: Extract<NeuralWorkerRequest, { type: "synth" 
           BigInt64Array.from(chunk.tokens, (value) => BigInt(value)),
           [1, chunk.tokens.length],
         ),
-        speed: new ort.Tensor("float32", Float32Array.from([message.speed || 1]), [1]),
+        speed: new ort.Tensor("float32", Float32Array.from([modelSpeed]), [1]),
         voice: new ort.Tensor("int64", BigInt64Array.from([BigInt(message.voice)]), [1]),
       };
       const output = await session.run(feeds);
@@ -389,22 +512,33 @@ async function synthesize(message: Extract<NeuralWorkerRequest, { type: "synth" 
         throw new Error("Giọng đọc không trả về âm thanh.");
       }
       const trimmed = trimSilence(waveform);
-      pieces.push(trimmed);
-      totalSamples += trimmed.length;
+      const shaped = pitchScale !== 1 ? resampleCatmullRom(trimmed, pitchScale) : trimmed.slice();
+      smoothChunkEdges(shaped);
+      if (pieces.length > 0 && pauseSamples > 0) {
+        pieces.push(new Float32Array(pauseSamples));
+        totalSamples += pauseSamples;
+      }
+      pieces.push(shaped);
+      totalSamples += shaped.length;
     }
   }
   if (totalSamples === 0) throw new Error("Không tạo được âm thanh cho câu này.");
 
   const merged = new Float32Array(totalSamples);
   let offset = 0;
-  let peak = 0;
   for (const piece of pieces) {
     merged.set(piece, offset);
     offset += piece.length;
-    for (let i = 0; i < piece.length; i += 1) {
-      const value = Math.abs(piece[i] ?? 0);
-      if (value > peak) peak = value;
-    }
+  }
+
+  if (tone === "adam") {
+    applyAdamWarmth(merged, isMale);
+  }
+
+  let peak = 0;
+  for (let i = 0; i < merged.length; i += 1) {
+    const value = Math.abs(merged[i] ?? 0);
+    if (value > peak) peak = value;
   }
   // Chuẩn hoá đỉnh về 0.92 để các câu/giọng có âm lượng đều nhau và không bị vỡ tiếng.
   if (peak > 0.02) {
