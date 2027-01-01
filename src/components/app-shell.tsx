@@ -6,7 +6,6 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   BarChart3,
   ChevronRight,
-  Lightbulb,
   Library,
   Menu,
   Plus,
@@ -204,7 +203,7 @@ export function AppShell({
   return (
     <div className="paper-texture min-h-dvh">
       {/* ───────── Sidebar (desktop) ───────── */}
-      <aside className="glass-surface fixed inset-y-0 left-0 z-40 hidden w-[264px] flex-col border-r border-line px-4 pb-5 pt-5 lg:flex">
+      <aside className="glass-surface fixed inset-y-0 left-0 z-40 hidden w-[240px] flex-col border-r border-line px-3.5 pb-5 pt-5 lg:flex">
         <div className="flex items-center justify-between gap-2 px-1">
           <Logo href="/thu-vien" />
           <ThemeToggle className="size-9" />
@@ -213,40 +212,28 @@ export function AppShell({
         <button
           type="button"
           onClick={() => setUploadOpen(true)}
-          className="mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-ink shadow-[0_14px_26px_-16px_rgba(9, 86, 158,0.9)] transition hover:bg-primary-hover active:scale-[0.99]"
+          className="mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-ink shadow-[0_10px_22px_-12px_rgba(11,105,199,0.55)] transition hover:bg-primary-hover active:scale-[0.99]"
         >
           <Plus className="size-[18px]" aria-hidden />
           Tải tài liệu lên
         </button>
 
-        <div className="mt-7 px-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">
+        <div className="mt-7 px-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">
           Học tập
         </div>
         <div className="mt-2">{navList()}</div>
 
-        <div className="mt-auto space-y-3">
-          {/* Thẻ mách nhỏ */}
-          <div className="glass-chip relative overflow-hidden rounded-2xl border border-line/80 bg-surface-2/80 p-4">
-            <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-brand">
-              <Lightbulb className="size-3.5" aria-hidden />
-              Mách nhỏ từ EduFlow
-            </div>
-            <p className="mt-1.5 text-[13px] leading-relaxed text-ink-2">
-              Học xong phần giảng, em làm ngay 3 câu kiểm tra — nhớ lâu hơn tới 40% so với chỉ đọc lại.
-            </p>
-            <span className="pointer-events-none absolute -bottom-3 -right-2 size-16 rounded-full bg-accent/20 blur-xl" aria-hidden />
-          </div>
-
+        <div className="mt-auto">
           <Link
             href="/cai-dat"
             className={cn(
               "flex items-center gap-3 rounded-2xl border px-3 py-2.5 transition",
               pathname.startsWith("/cai-dat")
-                ? "border-brand/40 bg-brand-soft"
+                ? "border-brand/35 bg-brand-soft"
                 : "border-line bg-surface hover:border-line-strong hover:bg-surface-2",
             )}
           >
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent-soft font-serif text-sm font-bold text-accent-ink">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-soft font-serif text-sm font-bold text-accent-ink">
               {initialsOf(user.name)}
             </span>
             <span className="min-w-0 flex-1">
@@ -346,8 +333,8 @@ export function AppShell({
       ) : null}
 
       {/* ───────── Nội dung chính ───────── */}
-      <div className="lg:pl-[264px]">
-        <main className="mx-auto w-full max-w-[1280px] px-4 pb-32 pt-5 sm:px-6 lg:px-8 lg:pb-12 lg:pt-8">
+      <div className="lg:pl-[240px]">
+        <main className="mx-auto w-full max-w-[1220px] px-4 pb-32 pt-5 sm:px-6 lg:px-8 lg:pb-12 lg:pt-8">
           <div key={pathname} className="anim-page">
             {children}
           </div>

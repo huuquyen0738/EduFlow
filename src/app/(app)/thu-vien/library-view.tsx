@@ -2,8 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import {
   AlertTriangle,
+  ArrowRight,
+  ArrowUpDown,
   BookOpen,
   CheckCircle2,
   Clock3,
@@ -15,7 +18,6 @@ import {
   Plus,
   RotateCcw,
   Search,
-  Sparkles,
   UploadCloud,
   X,
 } from "lucide-react";
@@ -23,11 +25,12 @@ import { Modal } from "@/components/modal";
 import { teacherRole, useTeacherVariant } from "@/components/teacher";
 import { useToast } from "@/components/toast";
 import { apiGet, apiSend, errorMessage, openUploadDialog, requestDueRefresh } from "@/lib/client";
-import type { DocumentSummaryDTO } from "@/lib/types";
+import type { DocumentSummaryDTO, TodayReviewsDTO } from "@/lib/types";
 import { cn, getGreeting, pct } from "@/lib/utils";
 import { DocumentCard } from "./document-card";
 
 type FilterKey = "all" | "ready" | "processing" | "error";
+type SortKey = "recent" | "progress" | "title";
 
 export function LibraryView({
   initialDocs,
@@ -43,7 +46,9 @@ export function LibraryView({
   const teacher = teacherRole(useTeacherVariant());
   const [docs, setDocs] = useState(initialDocs);
   const [filter, setFilter] = useState<FilterKey>("all");
+  const [sort, setSort] = useState<SortKey>("recent");
   const [query, setQuery] = useState("");
+  const [dueReviews, setDueReviews] = useState(0);
   const [menuId, setMenuId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [renameTarget, setRenameTarget] = useState<DocumentSummaryDTO | null>(null);
@@ -71,6 +76,21 @@ export function LibraryView({
   }, [initialDocs]);
 
   const hasProcessing = docs.some((d) => d.status === "processing");
+
+  // Lấy nhanh số câu cần ôn hôm nay để hiện lối tắt ngay trong thư viện.
+  useEffect(() => {
+    let cancelled = false;
+    void apiGet<TodayReviewsDTO>("/api/reviews/today")
+      .then((data) => {
+        if (!cancelled) setDueReviews(data.totalDue || 0);
+      })
+      .catch(() => {
+        /* bỏ qua lỗi mạng */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Poll trạng thái xử lý khi còn tài liệu đang soạn.
   useEffect(() => {
@@ -124,12 +144,23 @@ export function LibraryView({
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return docs.filter((d) => {
+    const filtered = docs.filter((d) => {
       if (filter !== "all" && d.status !== filter) return false;
       if (!q) return true;
       return d.title.toLowerCase().includes(q) || d.fileName.toLowerCase().includes(q);
     });
-  }, [docs, filter, query]);
+    if (sort === "title") {
+      return [...filtered].sort((a, b) => a.title.localeCompare(b.title, "vi"));
+    }
+    if (sort === "progress") {
+      return [...filtered].sort((a, b) => {
+        const pa = a.lessonCount > 0 ? a.completedCount / a.lessonCount : 0;
+        const pb = b.lessonCount > 0 ? b.completedCount / b.lessonCount : 0;
+        return pb - pa;
+      });
+    }
+    return filtered;
+  }, [docs, filter, query, sort]);
 
   const totals = useMemo(() => {
     let lessons = 0;
@@ -294,17 +325,39 @@ export function LibraryView({
           <button
             type="button"
             onClick={() => openUploadDialog()}
-            className="inline-flex h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-ink shadow-[0_14px_26px_-16px_rgba(9, 86, 158,0.9)] transition hover:bg-primary-hover active:scale-[0.99]"
+            className="inline-flex h-11 items-center gap-2 rounded-xl bg-primary px-4.5 text-sm font-semibold text-primary-ink shadow-[0_10px_22px_-12px_rgba(11,105,199,0.55)] transition hover:bg-primary-hover active:scale-[0.99]"
           >
             <Plus className="size-[18px]" aria-hidden />
             Tải tài liệu lên
           </button>
-          <span className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-line bg-surface px-3.5 text-xs font-medium text-muted">
-            <Sparkles className="size-3.5 text-accent-hover" aria-hidden />
-            Miễn phí • Không giới hạn lượt tải
-          </span>
         </div>
       </div>
+
+      {/* Lối tắt ôn tập hôm nay khi có câu đến hạn */}
+      {dueReviews > 0 ? (
+        <Link
+          href="/on-tap"
+          className="glass-card glass-tone-cream flex items-center justify-between gap-4 rounded-2xl px-4 py-3.5 sm:px-5"
+        >
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-ink">
+              <RotateCcw className="size-4.5" aria-hidden />
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-ink">
+                Có {dueReviews} câu hỏi đến hạn ôn tập hôm nay
+              </p>
+              <p className="mt-0.5 truncate text-xs text-ink-2">
+                Dành 2 phút ôn nhanh theo lịch 1 · 3 · 7 ngày để nhớ lâu hơn.
+              </p>
+            </div>
+          </div>
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-surface px-3.5 py-2 text-xs font-semibold text-ink shadow-sm">
+            Ôn ngay
+            <ArrowRight className="size-3.5" aria-hidden />
+          </span>
+        </Link>
+      ) : null}
 
       {/* Thẻ số liệu nhanh */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -390,19 +443,37 @@ export function LibraryView({
               );
             })}
           </div>
-          <div className="relative sm:w-72">
-            <Search
-              className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted"
-              aria-hidden
-            />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Tìm theo tên tài liệu hoặc tệp…"
-              aria-label="Tìm tài liệu"
-              className="h-10 w-full rounded-full border border-line bg-surface pl-10 pr-4 text-sm outline-none transition placeholder:text-muted focus:border-brand focus:ring-4 focus:ring-brand/10"
-            />
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative min-w-0 flex-1 sm:w-64 sm:flex-none">
+              <Search
+                className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted"
+                aria-hidden
+              />
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Tìm tài liệu…"
+                aria-label="Tìm tài liệu"
+                className="h-10 w-full rounded-full border border-line bg-surface pl-10 pr-4 text-sm outline-none transition placeholder:text-muted focus:border-brand focus:ring-4 focus:ring-brand/10"
+              />
+            </div>
+            <div className="relative inline-flex items-center">
+              <ArrowUpDown
+                className="pointer-events-none absolute left-3 size-3.5 text-muted"
+                aria-hidden
+              />
+              <select
+                value={sort}
+                onChange={(e) => setSort(e.target.value as SortKey)}
+                aria-label="Sắp xếp tài liệu"
+                className="h-10 cursor-pointer appearance-none rounded-full border border-line bg-surface pl-8 pr-4 text-xs font-semibold text-ink-2 outline-none transition hover:border-line-strong focus:border-brand focus:ring-4 focus:ring-brand/10"
+              >
+                <option value="recent">Mới nhất</option>
+                <option value="progress">Tiến độ</option>
+                <option value="title">Tên A–Z</option>
+              </select>
+            </div>
           </div>
         </div>
       ) : null}

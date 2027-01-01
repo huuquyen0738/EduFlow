@@ -33,14 +33,19 @@ import { Modal } from "@/components/modal";
 import { Teacher, teacherRole, type TeacherVariant } from "@/components/teacher";
 import { useToast } from "@/components/toast";
 import {
+  apiGet,
   apiSend,
   errorMessage,
   getPreferredRate,
   getPreferredVoice,
+  getPreferredVoiceStyle,
   setPreferredRate,
   setPreferredVoice,
+  setPreferredVoiceStyle,
   subscribePrefs,
+  VOICE_STYLES,
   type PreferredVoice,
+  type VoiceStyle,
 } from "@/lib/client";
 import {
   LEVEL_COOKIE,
@@ -105,6 +110,7 @@ const PREVIEW_TEXT =
   "Chào em, mình cùng bắt đầu bài học hôm nay nhé. Học kỹ từng ý nhỏ, hiểu sâu cả bài lớn.";
 
 const getServerVoice = (): PreferredVoice => "thay";
+const getServerVoiceStyle = (): VoiceStyle => "natural";
 const getServerRate = (): number => 1;
 const getServerTheme = (): ThemeChoice => "light";
 
@@ -168,10 +174,16 @@ export function SettingsView({ user }: { user: UserPublic }) {
     getPreferredVoice,
     getServerVoice,
   );
+  const voiceStyle = useSyncExternalStore<VoiceStyle>(
+    subscribePrefs,
+    getPreferredVoiceStyle,
+    getServerVoiceStyle,
+  );
   const rate = useSyncExternalStore<number>(subscribePrefs, getPreferredRate, getServerRate);
   const teacherVariant: TeacherVariant = voice === "co" ? "co" : "thay";
   const teacher = teacherRole(teacherVariant);
   const [previewing, setPreviewing] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const previewRef = useRef<HTMLAudioElement | null>(null);
   const previewRevokeRef = useRef<() => void>(() => {});
@@ -477,11 +489,66 @@ export function SettingsView({ user }: { user: UserPublic }) {
     setPreferredVoice(next);
   }
 
+  function chooseVoiceStyle(next: VoiceStyle) {
+    if (next === voiceStyle) return;
+    stopPreview();
+    setPreviewError(null);
+    setPreferredVoiceStyle(next);
+  }
+
   function chooseRate(next: number) {
     if (next === rate) return;
     stopPreview();
     setPreviewError(null);
     setPreferredRate(next);
+  }
+
+  async function handleExportData() {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      const [docsRes, notesRes, statsRes, reviewsRes] = await Promise.all([
+        apiGet<{ documents: unknown[] }>("/api/documents"),
+        apiGet<{ notes: unknown[] }>("/api/notes").catch(() => ({ notes: [] })),
+        apiGet<unknown>("/api/stats").catch(() => null),
+        apiGet<unknown>("/api/reviews/today").catch(() => null),
+      ]);
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        app: "EduFlow",
+        profile: {
+          name: user.name,
+          learnerType: user.learnerType,
+          grade: user.grade,
+          major: user.major,
+          dailyGoal: user.dailyGoal,
+        },
+        preferences: {
+          voice,
+          voiceStyle,
+          rate,
+          theme,
+        },
+        documents: docsRes.documents,
+        notes: notesRes.notes,
+        stats: statsRes,
+        reviews: reviewsRes,
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `eduflow-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      toast("Đã tải tệp sao lưu dữ liệu học tập (.json).", "success");
+    } catch (err) {
+      toast(errorMessage(err), "error");
+    } finally {
+      setExporting(false);
+    }
   }
 
   async function handlePreview() {
@@ -494,7 +561,10 @@ export function SettingsView({ user }: { user: UserPublic }) {
     const token = previewTokenRef.current;
     setPreviewing(true);
     try {
-      const speech = await resolveSpeech(PREVIEW_TEXT, voice, "vi");
+      const speech = await resolveSpeech(PREVIEW_TEXT, voice, "vi", {
+        style: voiceStyle,
+        rate,
+      });
       if (token !== previewTokenRef.current) {
         speech.revoke();
         return;
@@ -509,7 +579,7 @@ export function SettingsView({ user }: { user: UserPublic }) {
       previewRevokeRef.current = speech.revoke;
       const audio = new Audio(speech.urls[0]);
       previewRef.current = audio;
-      audio.playbackRate = Math.min(2, Math.max(0.5, rate));
+      audio.playbackRate = speech.bakedRate ? 1 : Math.min(2, Math.max(0.5, rate));
       audio.onended = () => {
         if (previewRef.current === audio) {
           previewRef.current = null;
@@ -562,6 +632,7 @@ export function SettingsView({ user }: { user: UserPublic }) {
       stopPreview();
       try {
         window.localStorage.removeItem("husc-voice");
+        window.localStorage.removeItem("husc-voice-style");
         window.localStorage.removeItem("husc-rate");
       } catch {
         /* bỏ qua */
@@ -617,9 +688,6 @@ export function SettingsView({ user }: { user: UserPublic }) {
         <div className="flex flex-wrap gap-2 text-[11px] font-semibold">
           <span className="rounded-full bg-brand-soft px-3 py-1.5 text-brand">
             Mục tiêu {user.dailyGoal || 2} bài/ngày
-          </span>
-          <span className="rounded-full bg-brand-soft px-3 py-1.5 text-brand">
-            Miễn phí • Không giới hạn lượt tải
           </span>
         </div>
       </section>
@@ -876,55 +944,96 @@ export function SettingsView({ user }: { user: UserPublic }) {
         </div>
 
         <div className="mt-6 grid gap-5 sm:grid-cols-2">
-          <fieldset>
-            <legend className="text-sm font-semibold text-ink">Giọng đọc</legend>
-            <div className="mt-2.5 grid gap-2.5">
-              {(
-                [
-                  {
-                    id: "thay" as PreferredVoice,
-                    label: "Thầy Minh",
-                    hint: "Nhân vật thầy giáo áo vest xanh — giọng trầm ấm, chậm rãi",
-                  },
-                  {
-                    id: "co" as PreferredVoice,
-                    label: "Cô My",
-                    hint: "Nhân vật cô giáo áo vest hồng — giọng trong trẻo, nhẹ nhàng",
-                  },
-                ] as const
-              ).map((v) => {
-                const selected = voice === v.id;
-                return (
-                  <button
-                    key={v.id}
-                    type="button"
-                    onClick={() => chooseVoice(v.id)}
-                    aria-pressed={selected}
-                    className={cn(
-                      "flex items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left transition",
-                      selected
-                        ? "border-brand bg-brand-soft"
-                        : "border-line bg-surface-2 hover:border-line-strong hover:bg-surface",
-                    )}
-                  >
-                    <span
+          <div className="space-y-5">
+            <fieldset>
+              <legend className="text-sm font-semibold text-ink">Giọng đọc mặc định</legend>
+              <div className="mt-2.5 grid gap-2.5">
+                {(
+                  [
+                    {
+                      id: "thay" as PreferredVoice,
+                      label: "Thầy Minh",
+                      hint: "Nhân vật thầy giáo áo vest xanh — giọng trầm ấm, chậm rãi",
+                    },
+                    {
+                      id: "co" as PreferredVoice,
+                      label: "Cô My",
+                      hint: "Nhân vật cô giáo áo vest hồng — giọng trong trẻo, nhẹ nhàng",
+                    },
+                  ] as const
+                ).map((v) => {
+                  const selected = voice === v.id;
+                  return (
+                    <button
+                      key={v.id}
+                      type="button"
+                      onClick={() => chooseVoice(v.id)}
+                      aria-pressed={selected}
                       className={cn(
-                        "flex size-5 shrink-0 items-center justify-center rounded-full border-2 transition",
-                        selected ? "border-brand bg-brand text-surface" : "border-line-strong",
+                        "flex items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left transition",
+                        selected
+                          ? "border-brand bg-brand-soft"
+                          : "border-line bg-surface-2 hover:border-line-strong hover:bg-surface",
                       )}
-                      aria-hidden
                     >
-                      {selected ? <Check className="size-3" strokeWidth={3.2} /> : null}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-semibold text-ink">{v.label}</span>
-                      <span className="mt-0.5 block text-xs text-muted">{v.hint}</span>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </fieldset>
+                      <span
+                        className={cn(
+                          "flex size-5 shrink-0 items-center justify-center rounded-full border-2 transition",
+                          selected ? "border-brand bg-brand text-surface" : "border-line-strong",
+                        )}
+                        aria-hidden
+                      >
+                        {selected ? <Check className="size-3" strokeWidth={3.2} /> : null}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-semibold text-ink">{v.label}</span>
+                        <span className="mt-0.5 block text-xs text-muted">{v.hint}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </fieldset>
+
+            <fieldset>
+              <legend className="text-sm font-semibold text-ink">Phong cách giọng nói</legend>
+              <div className="mt-2.5 grid gap-2">
+                {VOICE_STYLES.map((st) => {
+                  const selected = voiceStyle === st.id;
+                  return (
+                    <button
+                      key={st.id}
+                      type="button"
+                      onClick={() => chooseVoiceStyle(st.id)}
+                      aria-pressed={selected}
+                      className={cn(
+                        "flex items-start gap-3 rounded-2xl border px-3.5 py-2.5 text-left transition",
+                        selected
+                          ? "border-brand bg-brand-soft/80"
+                          : "border-line bg-surface-2/80 hover:border-line-strong hover:bg-surface",
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          "mt-0.5 flex size-4.5 shrink-0 items-center justify-center rounded-full border-2 transition",
+                          selected ? "border-brand bg-brand text-surface" : "border-line-strong",
+                        )}
+                        aria-hidden
+                      >
+                        {selected ? <Check className="size-2.5" strokeWidth={3.4} /> : null}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[13px] font-semibold text-ink">{st.label}</span>
+                        <span className="mt-0.5 block text-[11.5px] leading-relaxed text-muted">
+                          {st.hint}
+                        </span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </fieldset>
+          </div>
 
           <div>
             <label htmlFor="settings-rate" className="text-sm font-semibold text-ink">
@@ -1500,7 +1609,30 @@ export function SettingsView({ user }: { user: UserPublic }) {
           ))}
         </ul>
 
-        <div className="mt-5 rounded-2xl border border-danger/25 bg-danger-soft/40 p-4 sm:p-5">
+        <div className="mt-5 flex flex-col gap-3 rounded-2xl border border-line bg-surface-2/70 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+          <div>
+            <p className="text-sm font-semibold text-ink">Sao lưu dữ liệu học tập</p>
+            <p className="mt-1 max-w-xl text-xs leading-relaxed text-ink-2">
+              Tải về bản sao lưu hồ sơ, tùy chọn giọng đọc, danh sách tài liệu và tiến độ ở định
+              dạng JSON để lưu giữ an toàn.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void handleExportData()}
+            disabled={exporting}
+            className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-line bg-surface px-4 text-sm font-semibold text-ink transition hover:border-brand/40 hover:text-brand disabled:opacity-50"
+          >
+            {exporting ? (
+              <Loader2 className="size-4 animate-spin" aria-hidden />
+            ) : (
+              <Download className="size-4" aria-hidden />
+            )}
+            Xuất sao lưu (JSON)
+          </button>
+        </div>
+
+        <div className="mt-4 rounded-2xl border border-danger/25 bg-danger-soft/40 p-4 sm:p-5">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="text-sm font-semibold text-ink">Bắt đầu lại từ khảo sát</p>

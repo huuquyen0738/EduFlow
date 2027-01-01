@@ -173,16 +173,41 @@ interface SynthRequest {
   voice: "thay" | "co";
   lang: "vi" | "en";
   config: VoiceConfig;
+  style?: "natural" | "clear" | "energetic";
+  rate?: number;
 }
 
+const STYLE_INSTRUCTIONS: Record<"natural" | "clear" | "energetic", string> = {
+  natural:
+    "Đọc bằng tiếng Việt tự nhiên, ấm áp, truyền cảm, ngắt nghỉ nhẹ nhàng đúng dấu câu như giáo viên đang giảng trực tiếp cho học sinh.",
+  clear:
+    "Đọc bằng tiếng Việt chậm rãi, rõ từng từ, giọng điềm tĩnh và dễ theo dõi để học sinh dễ ghi nhớ kiến thức mới.",
+  energetic:
+    "Đọc bằng tiếng Việt tươi sáng, năng động, mạch lạc và gọn gàng như đang ôn nhanh trọng tâm bài học.",
+};
+
+const STYLE_SPEED_MULT: Record<"natural" | "clear" | "energetic", number> = {
+  natural: 0.95,
+  clear: 0.86,
+  energetic: 1.06,
+};
+
 /** Gọi nhà cung cấp đã chọn cho một đoạn văn bản ngắn, trả về audio MP3. */
-async function fetchProviderChunk({ text, voice, lang, config }: SynthRequest): Promise<ArrayBuffer> {
+async function fetchProviderChunk({
+  text,
+  voice,
+  lang,
+  config,
+  style = "natural",
+  rate = 1,
+}: SynthRequest): Promise<ArrayBuffer> {
   const provider = config.provider;
   if (provider === "auto") throw new Error("Chưa chọn nhà cung cấp giọng nói");
   const defaults = VOICE_DEFAULTS[provider];
   const defaultVoice = voice === "co" ? defaults.co : defaults.thay;
   const voiceName = (voice === "co" ? config.voiceCo : config.voiceThay) || defaultVoice;
   const model = config.model || defaults.model;
+  const effectiveSpeed = Math.min(1.45, Math.max(0.65, rate * STYLE_SPEED_MULT[style]));
 
   if (provider === "openai") {
     const res = await fetch("https://api.openai.com/v1/audio/speech", {
@@ -196,10 +221,10 @@ async function fetchProviderChunk({ text, voice, lang, config }: SynthRequest): 
         voice: voiceName,
         input: text,
         response_format: "mp3",
+        speed: Math.round(effectiveSpeed * 100) / 100,
         ...(model.startsWith("gpt-4o")
           ? {
-              instructions:
-                "Đọc bằng tiếng Việt rõ ràng, ấm áp, tự nhiên như một giáo viên đang giảng bài cho học sinh.",
+              instructions: STYLE_INSTRUCTIONS[style],
             }
           : {}),
       }),
@@ -246,7 +271,7 @@ async function fetchProviderChunk({ text, voice, lang, config }: SynthRequest): 
       body: JSON.stringify({
         input: { text },
         voice: { languageCode, name: (voice === "co" ? config.voiceCo : config.voiceThay) || autoName },
-        audioConfig: { audioEncoding: "MP3", speakingRate: 1.0 },
+        audioConfig: { audioEncoding: "MP3", speakingRate: Math.round(effectiveSpeed * 100) / 100 },
       }),
       signal: AbortSignal.timeout(25_000),
     });
@@ -266,7 +291,9 @@ async function fetchProviderChunk({ text, voice, lang, config }: SynthRequest): 
         : "en-US-GuyNeural"
       : defaultVoice;
   const name = (voice === "co" ? config.voiceCo : config.voiceThay) || autoName;
-  const ssml = `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${langTag}"><voice name="${escapeXml(name)}"><prosody rate="0%">${escapeXml(text)}</prosody></voice></speak>`;
+  const prosodyPct = Math.round((effectiveSpeed - 1) * 100);
+  const prosodyRate = `${prosodyPct >= 0 ? "+" : ""}${prosodyPct}%`;
+  const ssml = `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${langTag}"><voice name="${escapeXml(name)}"><prosody rate="${prosodyRate}">${escapeXml(text)}</prosody></voice></speak>`;
   const res = await fetch(`https://${region}.tts.speech.microsoft.com/cognitiveservices/v1`, {
     method: "POST",
     headers: {
@@ -486,6 +513,7 @@ export async function synthesizeClientSpeech(
   lang: "vi" | "en",
   config: VoiceConfig,
   split: (text: string, max: number) => string[],
+  options?: { style?: "natural" | "clear" | "energetic"; rate?: number },
 ): Promise<ClientSpeechResult> {
   if (!isVoiceConfigActive(config)) throw new Error("Chưa cấu hình giọng nói nâng cao");
   const provider = config.provider as Exclude<ClientVoiceProvider, "auto">;
@@ -493,7 +521,16 @@ export async function synthesizeClientSpeech(
   if (chunks.length === 0) throw new Error("Văn bản rỗng");
 
   const buffers = await Promise.all(
-    chunks.map((chunk) => fetchProviderChunk({ text: chunk, voice, lang, config })),
+    chunks.map((chunk) =>
+      fetchProviderChunk({
+        text: chunk,
+        voice,
+        lang,
+        config,
+        style: options?.style,
+        rate: options?.rate,
+      }),
+    ),
   );
 
   const urls: string[] = [];

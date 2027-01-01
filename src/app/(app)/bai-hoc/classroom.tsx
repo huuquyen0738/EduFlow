@@ -43,10 +43,14 @@ import {
   errorMessage,
   getPreferredRate,
   getPreferredVoice,
+  getPreferredVoiceStyle,
   setPreferredRate,
   setPreferredVoice,
+  setPreferredVoiceStyle,
   subscribePrefs,
+  VOICE_STYLES,
   type PreferredVoice,
+  type VoiceStyle,
 } from "@/lib/client";
 import { LEVEL_COOKIE } from "@/lib/constants";
 import {
@@ -73,6 +77,7 @@ interface ProgressSaveResponse {
 const LEVELS: Level[] = ["easy", "normal", "deep"];
 const RATES = [0.8, 1, 1.15, 1.3];
 const getServerVoice = (): PreferredVoice => "thay";
+const getServerVoiceStyle = (): VoiceStyle => "natural";
 const getServerRate = (): number => 1;
 
 const GESTURE_BY_KIND: Record<BoardKind, TeacherGesture> = {
@@ -93,6 +98,8 @@ interface PrefetchEntry {
   index: number;
   text: string;
   voice: PreferredVoice;
+  style: VoiceStyle;
+  rate: number;
   lang: string;
   promise: Promise<ResolvedSpeech>;
 }
@@ -152,6 +159,11 @@ export function Classroom({
     getPreferredVoice,
     getServerVoice,
   );
+  const voiceStyle = useSyncExternalStore<VoiceStyle>(
+    subscribePrefs,
+    getPreferredVoiceStyle,
+    getServerVoiceStyle,
+  );
   const rate = useSyncExternalStore<number>(subscribePrefs, getPreferredRate, getServerRate);
   const [switchingLevel, setSwitchingLevel] = useState(false);
   const [tab, setTab] = useState<PanelTab>("content");
@@ -187,7 +199,9 @@ export function Classroom({
   const lastUiTickRef = useRef(0);
   const engineModeRef = useRef<EngineMode>("idle");
   const voiceRef = useRef<PreferredVoice>("thay");
+  const voiceStyleRef = useRef<VoiceStyle>("natural");
   const rateRef = useRef(1);
+  const bakedRateRef = useRef(false);
   const supportsSpeechRef = useRef(false);
   const browserVoiceRef = useRef<SpeechSynthesisVoice | null>(null);
   const utterRef = useRef<SpeechSynthesisUtterance | null>(null);
@@ -516,19 +530,24 @@ export function Classroom({
   }, [cancelSpeech, clearEndTimer, clearRaf, clearWatchdog, finishLecture, setEngineMode]);
 
   const prefetchNext = useCallback(
-    (index: number, voiceChoice: PreferredVoice, lang: string) => {
+    (index: number, voiceChoice: PreferredVoice, styleChoice: VoiceStyle, rateChoice: number, lang: string) => {
       discardPrefetch();
       const nextRaw = sentencesRef.current[index + 1];
       if (!nextRaw) return;
       const next = adaptSentence(nextRaw, voiceChoice === "co" ? "co" : "thay");
       // Tổng hợp trước câu kế tiếp: với giọng trên thiết bị, worker xử lý ngay
       // trong lúc câu hiện tại đang phát; với máy chủ / Google TTS chỉ trả URL.
-      const promise = resolveSpeech(next.text, voiceChoice, lang);
+      const promise = resolveSpeech(next.text, voiceChoice, lang, {
+        style: styleChoice,
+        rate: rateChoice,
+      });
       promise.catch(() => {});
       prefetchRef.current = {
         index: index + 1,
         text: next.text,
         voice: voiceChoice,
+        style: styleChoice,
+        rate: rateChoice,
         lang,
         promise,
       };
@@ -550,8 +569,9 @@ export function Classroom({
       try {
         audio.pause();
         audio.src = url;
-        audio.defaultPlaybackRate = rateRef.current;
-        audio.playbackRate = rateRef.current;
+        const playbackRate = bakedRateRef.current ? 1 : rateRef.current;
+        audio.defaultPlaybackRate = playbackRate;
+        audio.playbackRate = playbackRate;
         try {
           audio.currentTime = 0;
         } catch {
@@ -608,11 +628,13 @@ export function Classroom({
       persistIndex(index);
 
       const voiceChoice = voiceRef.current;
+      const styleChoice = voiceStyleRef.current;
+      const rateChoice = rateRef.current;
       const s = adaptSentence(raw, voiceChoice === "co" ? "co" : "thay");
       const lang = langRef.current;
       chunkIdxRef.current = 0;
 
-      // Dùng lại kết quả đã tổng hợp sẵn cho câu kế tiếp nếu cùng giọng / ngôn ngữ.
+      // Dùng lại kết quả đã tổng hợp sẵn cho câu kế tiếp nếu cùng giọng / phong cách / tốc độ / ngôn ngữ.
       const cached = prefetchRef.current;
       let speechPromise: Promise<ResolvedSpeech>;
       if (
@@ -620,6 +642,8 @@ export function Classroom({
         cached.index === index &&
         cached.text === s.text &&
         cached.voice === voiceChoice &&
+        cached.style === styleChoice &&
+        cached.rate === rateChoice &&
         cached.lang === lang
       ) {
         prefetchRef.current = null;
@@ -637,7 +661,10 @@ export function Classroom({
             })
             .catch(() => {});
         }
-        speechPromise = resolveSpeech(s.text, voiceChoice, lang);
+        speechPromise = resolveSpeech(s.text, voiceChoice, lang, {
+          style: styleChoice,
+          rate: rateChoice,
+        });
       }
 
       const customActive = typeof window !== "undefined" && isVoiceConfigActive(readVoiceConfig());
@@ -679,6 +706,7 @@ export function Classroom({
           chunkUrlsRef.current = res.urls;
           chunkRevokeRef.current = res.revoke;
           chunkIdxRef.current = 0;
+          bakedRateRef.current = Boolean(res.bakedRate);
 
           if (res.fallbackReason) {
             if (lastFallbackNoticeRef.current !== res.fallbackReason) {
@@ -703,7 +731,7 @@ export function Classroom({
         },
       );
 
-      prefetchNext(index, voiceChoice, lang);
+      prefetchNext(index, voiceChoice, styleChoice, rateChoice, lang);
     },
     [
       cancelSpeech,
@@ -848,18 +876,25 @@ export function Classroom({
     if (playingRef.current) startSentenceRef.current(idxRef.current);
   }, []);
 
+  const changeVoiceStyle = useCallback((next: VoiceStyle) => {
+    if (next === voiceStyleRef.current) return;
+    voiceStyleRef.current = next;
+    setPreferredVoiceStyle(next);
+    if (playingRef.current) startSentenceRef.current(idxRef.current);
+  }, []);
+
   const changeRate = useCallback((nextRate: number) => {
     if (nextRate === rateRef.current) return;
     rateRef.current = nextRate;
     setPreferredRate(nextRate);
+    if (playingRef.current) {
+      startSentenceRef.current(idxRef.current);
+      return;
+    }
     const audio = audioRef.current;
-    if (audio) {
+    if (audio && !bakedRateRef.current) {
       audio.defaultPlaybackRate = nextRate;
       audio.playbackRate = nextRate;
-    }
-    const mode = engineModeRef.current;
-    if (playingRef.current && (mode === "speech" || mode === "silent")) {
-      startSentenceRef.current(idxRef.current);
     }
   }, []);
 
@@ -948,11 +983,12 @@ export function Classroom({
 
   /* ─────────────────────────── Hiệu ứng vòng đời ─────────────────────────── */
 
-  // Đồng bộ tùy chọn giọng đọc / tốc độ đã lưu trên trình duyệt vào ref cho bộ phát.
+  // Đồng bộ tùy chọn giọng đọc / phong cách / tốc độ đã lưu trên trình duyệt vào ref cho bộ phát.
   useEffect(() => {
     voiceRef.current = voice;
+    voiceStyleRef.current = voiceStyle;
     rateRef.current = rate;
-  }, [voice, rate]);
+  }, [voice, voiceStyle, rate]);
 
   // Tìm giọng tiếng Việt (hoặc tiếng Anh với tài liệu tiếng Anh) của trình duyệt
   useEffect(() => {
@@ -1065,11 +1101,11 @@ export function Classroom({
     };
   }, [flushOnLeave]);
 
-  // Phím tắt: Space phát / tạm dừng, ← → chuyển câu
-  const actionsRef = useRef({ togglePlay, step });
+  // Phím tắt: Space phát / tạm dừng, ← → chuyển câu, R nghe lại, N ghi chú
+  const actionsRef = useRef({ togglePlay, step, replayCurrent, openNotesForCurrent });
   useEffect(() => {
-    actionsRef.current = { togglePlay, step };
-  }, [togglePlay, step]);
+    actionsRef.current = { togglePlay, step, replayCurrent, openNotesForCurrent };
+  }, [togglePlay, step, replayCurrent, openNotesForCurrent]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -1097,6 +1133,12 @@ export function Classroom({
       } else if (e.key === "ArrowRight") {
         e.preventDefault();
         actionsRef.current.step(1);
+      } else if (e.key === "r" || e.key === "R") {
+        e.preventDefault();
+        actionsRef.current.replayCurrent();
+      } else if (e.key === "n" || e.key === "N") {
+        e.preventDefault();
+        actionsRef.current.openNotesForCurrent();
       }
     };
     window.addEventListener("keydown", onKey);
@@ -1187,7 +1229,7 @@ export function Classroom({
           : {
               icon: Info,
               warn: false,
-              text: "Phím tắt: Space phát / tạm dừng • ← → chuyển câu. Tiến độ được tự lưu khi em đang nghe.",
+              text: "Phím tắt: Space phát/dừng • ← → chuyển câu • R nghe lại • N ghi chú.",
             };
   const HintIcon = hint.icon;
 
@@ -1548,6 +1590,29 @@ export function Classroom({
                     </button>
                   );
                 })}
+              </div>
+              <div className="relative inline-flex items-center">
+                <AudioLines
+                  className="pointer-events-none absolute left-2.5 size-3.5 text-muted"
+                  aria-hidden
+                />
+                <select
+                  value={voiceStyle}
+                  onChange={(e) => changeVoiceStyle(e.target.value as VoiceStyle)}
+                  aria-label="Phong cách giọng đọc"
+                  title="Phong cách giọng đọc"
+                  className="h-11 cursor-pointer appearance-none rounded-xl border border-line bg-surface-2 pl-8 pr-7 text-xs font-semibold text-ink-2 outline-none transition hover:border-line-strong focus:border-brand focus:ring-4 focus:ring-brand/10 sm:h-9"
+                >
+                  {VOICE_STYLES.map((st) => (
+                    <option key={st.id} value={st.id}>
+                      {st.shortLabel}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown
+                  className="pointer-events-none absolute right-2.5 size-3.5 text-muted"
+                  aria-hidden
+                />
               </div>
               <div className="relative inline-flex items-center">
                 <Gauge

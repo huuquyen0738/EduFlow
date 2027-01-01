@@ -96,12 +96,75 @@ export function onDueRefresh(handler: () => void): () => void {
   return () => window.removeEventListener(REFRESH_DUE_EVENT, handler);
 }
 
-/* ── Tùy chọn giọng đọc / tốc độ yêu thích (lưu trên trình duyệt) ── */
+/* ── Tùy chọn giọng đọc / phong cách / tốc độ yêu thích (lưu trên trình duyệt) ── */
 
 export type PreferredVoice = "thay" | "co";
+export type VoiceStyle = "natural" | "clear" | "energetic";
+
+export interface VoiceStyleMeta {
+  id: VoiceStyle;
+  label: string;
+  shortLabel: string;
+  hint: string;
+  /** Hệ số tốc độ áp thẳng vào mô hình Neural TTS để giọng tự nhiên, không méo tiếng. */
+  speedMultiplier: number;
+  /** Giá trị prosody rate cho Azure SSML. */
+  ssmlRate: string;
+  /** Chỉ dẫn phong cách đọc cho OpenAI TTS. */
+  instruction: string;
+}
+
+export const VOICE_STYLES: readonly VoiceStyleMeta[] = [
+  {
+    id: "natural",
+    label: "Tự nhiên · Ấm áp",
+    shortLabel: "Tự nhiên",
+    hint: "Nhịp đọc vừa phải, ngắt nghỉ mềm mại như giáo viên đang trò chuyện (mặc định).",
+    speedMultiplier: 0.95,
+    ssmlRate: "-5%",
+    instruction:
+      "Đọc bằng tiếng Việt tự nhiên, ấm áp, truyền cảm, ngắt nghỉ nhẹ nhàng đúng dấu câu như giáo viên đang giảng trực tiếp cho học sinh.",
+  },
+  {
+    id: "clear",
+    label: "Rõ ràng · Chậm rãi",
+    shortLabel: "Rõ ràng",
+    hint: "Chậm hơn nhẹ và nhấn âm rõ ràng, phù hợp khi học khái niệm mới.",
+    speedMultiplier: 0.86,
+    ssmlRate: "-14%",
+    instruction:
+      "Đọc bằng tiếng Việt chậm rãi, rõ từng từ, giọng điềm tĩnh và dễ theo dõi để học sinh dễ ghi nhớ kiến thức mới.",
+  },
+  {
+    id: "energetic",
+    label: "Lưu loát · Năng động",
+    shortLabel: "Lưu loát",
+    hint: "Nhịp nhanh gọn, tươi sáng, phù hợp khi ôn lại bài đã học.",
+    speedMultiplier: 1.06,
+    ssmlRate: "+6%",
+    instruction:
+      "Đọc bằng tiếng Việt tươi sáng, năng động, mạch lạc và gọn gàng như đang ôn nhanh trọng tâm bài học.",
+  },
+] as const;
+
+export function getVoiceStyleMeta(style: VoiceStyle): VoiceStyleMeta {
+  return VOICE_STYLES.find((s) => s.id === style) ?? VOICE_STYLES[0];
+}
+
+export function getEffectiveVoiceRate(rate: number, style: VoiceStyle = "natural"): number {
+  const safeRate = Number.isFinite(rate) ? rate : 1;
+  const meta = getVoiceStyleMeta(style);
+  return Math.round(Math.min(1.45, Math.max(0.65, safeRate * meta.speedMultiplier)) * 100) / 100;
+}
 
 const PREFS_EVENT = "husc:prefs-change";
-const PREFS_KEYS = new Set(["husc-voice", "husc-rate", "husc-level", "husc-theme"]);
+const PREFS_KEYS = new Set([
+  "husc-voice",
+  "husc-voice-style",
+  "husc-rate",
+  "husc-level",
+  "husc-theme",
+]);
 
 function notifyPrefsChange(): void {
   if (typeof window === "undefined") return;
@@ -113,7 +176,7 @@ function notifyPrefsChange(): void {
 }
 
 /**
- * Theo dõi thay đổi tùy chọn lưu trên trình duyệt (giọng đọc, tốc độ, giao diện).
+ * Theo dõi thay đổi tùy chọn lưu trên trình duyệt (giọng đọc, phong cách, tốc độ, giao diện).
  * Dùng chung cho useSyncExternalStore để đọc localStorage an toàn khi hydration.
  */
 export function subscribePrefs(listener: () => void): () => void {
@@ -141,6 +204,25 @@ export function getPreferredVoice(): PreferredVoice {
 export function setPreferredVoice(voice: PreferredVoice): void {
   try {
     window.localStorage.setItem("husc-voice", voice);
+  } catch {
+    /* trình duyệt chặn lưu trữ */
+  }
+  notifyPrefsChange();
+}
+
+export function getPreferredVoiceStyle(): VoiceStyle {
+  if (typeof window === "undefined") return "natural";
+  try {
+    const raw = window.localStorage.getItem("husc-voice-style");
+    return raw === "clear" || raw === "energetic" || raw === "natural" ? raw : "natural";
+  } catch {
+    return "natural";
+  }
+}
+
+export function setPreferredVoiceStyle(style: VoiceStyle): void {
+  try {
+    window.localStorage.setItem("husc-voice-style", style);
   } catch {
     /* trình duyệt chặn lưu trữ */
   }

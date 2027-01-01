@@ -263,7 +263,7 @@ async function synthesizeOpenAI(
       ...(model.startsWith("gpt-4o")
         ? {
             instructions:
-              "Đọc bằng tiếng Việt rõ ràng, ấm áp, tự nhiên như một giáo viên đang giảng bài cho học sinh.",
+              "Đọc bằng tiếng Việt tự nhiên, ấm áp, truyền cảm, ngắt nghỉ nhẹ nhàng đúng dấu câu như giáo viên đang giảng trực tiếp cho học sinh.",
           }
         : {}),
     }),

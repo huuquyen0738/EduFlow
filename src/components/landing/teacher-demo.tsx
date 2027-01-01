@@ -287,8 +287,9 @@ export function TeacherDemo() {
           audioRevokeRef.current = speech.revoke;
           const audio = new Audio(speech.urls[0]);
           audioRef.current = audio;
-          audio.defaultPlaybackRate = rate;
-          audio.playbackRate = rate;
+          const playbackRate = speech.bakedRate ? 1 : rate;
+          audio.defaultPlaybackRate = playbackRate;
+          audio.playbackRate = playbackRate;
           let started = false;
           let fellBack = false;
           const fallBack = () => {
