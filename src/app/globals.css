@@ -1545,7 +1545,7 @@ input[type="range"].husc-range::-moz-range-thumb {
 }
 
 .liquid-dock--bar .liquid-dock-nav {
-  width: 430px;
+  width: calc(var(--dock-count, 4) * 104px);
   height: 52px;
 }
 
@@ -1556,7 +1556,7 @@ input[type="range"].husc-range::-moz-range-thumb {
 
 @media (min-width: 1280px) {
   .liquid-dock--bar .liquid-dock-nav {
-    width: 456px;
+    width: calc(var(--dock-count, 4) * 114px);
     height: 54px;
   }
 }

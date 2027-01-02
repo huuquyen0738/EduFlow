@@ -21,6 +21,7 @@ import {
   Lightbulb,
   ListChecks,
   Loader2,
+  MessageCircleQuestion,
   Play,
   RefreshCw,
   RotateCcw,
@@ -37,7 +38,7 @@ import { useToast } from "@/components/toast";
 import { emptyDocumentBrief } from "@/lib/brief";
 import { apiGet, apiSend, errorMessage, requestDueRefresh } from "@/lib/client";
 import { adaptTeacherText } from "@/lib/teacher-address";
-import { lessonHref, quizHref } from "@/lib/paths";
+import { askHref, lessonHref, quizHref } from "@/lib/paths";
 import type {
   DocumentAnalysisDTO,
   DocumentBriefDTO,
@@ -109,7 +110,7 @@ export function DocumentView({ initialDetail }: { initialDetail: DocumentDetailD
       cancelled = true;
       if (timer) clearTimeout(timer);
     };
-  }, [hasProcessing, initialDetail.document.id, router, toast]);
+  }, [hasProcessing, initialDetail.document.id, router, teacher.role, toast]);
 
   async function handleRetry() {
     if (retrying) return;
@@ -239,6 +240,13 @@ export function DocumentView({ initialDetail }: { initialDetail: DocumentDetailD
                     Học lại từ bài 1
                   </Link>
                 )}
+                <Link
+                  href={askHref({ docId: doc.id, mode: "tutor" })}
+                  className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-brand/30 bg-surface/90 px-5 text-sm font-semibold text-brand transition hover:border-brand/55 hover:bg-brand-soft"
+                >
+                  <MessageCircleQuestion className="size-4" aria-hidden />
+                  Hỏi đáp AI
+                </Link>
                 {allDone ? (
                   <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-success">
                     <CheckCircle2 className="size-4.5" aria-hidden />

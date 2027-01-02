@@ -425,13 +425,19 @@ export interface TodayReviewsDTO {
   schedule: { interval: 1 | 3 | 7 | 0; count: number }[];
 }
 
+export type AskMode = "grounded" | "tutor";
+
 export interface AskResponse {
   answer: string;
   pages: number[];
   grounded: boolean;
   source?: "local" | "ai";
+  mode?: AskMode;
   /** Thầy trả lời rằng không tìm thấy thông tin trong tài liệu (khác với câu trả lời có căn cứ). */
   refused?: boolean;
+  /** Tài liệu được đối chiếu (hữu ích khi hỏi xuyên suốt toàn bộ thư viện). */
+  documentId?: string;
+  documentTitle?: string;
 }
 
 /** Một ý chính được rút gọn từ tài liệu gốc, luôn kèm số trang nguồn. */

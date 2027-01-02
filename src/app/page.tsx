@@ -6,6 +6,7 @@ import {
   FileCheck2,
   Github,
   Layers,
+  MessageCircleQuestion,
   PlayCircle,
   Repeat,
   ShieldCheck,
@@ -15,7 +16,6 @@ import {
 import { AuroraBackdrop } from "@/components/aurora-backdrop";
 import { Logo } from "@/components/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { IntroGate } from "@/components/landing/intro-gate";
 import { LandingDock } from "@/components/landing/landing-dock";
 import { HeroVisual } from "@/components/landing/hero-visual";
 import { DemoSection, FeaturesSection, HowItWorks } from "@/components/landing/sections";
@@ -23,7 +23,8 @@ import { FaqSection, FinalCta, LandingFooter, SampleLibrarySection } from "@/com
 import { APK_URL, REPO_URL } from "@/lib/site-links";
 
 const MARQUEE_ITEMS = [
-  { icon: AudioLines, text: "Giọng đọc Adam trầm ấm ngay trên thiết bị" },
+  { icon: AudioLines, text: "Bảng giọng AI Minh Sơn · Oanh · Adam tự nhiên" },
+  { icon: MessageCircleQuestion, text: "Chế độ Hỏi đáp AI kép: Gia sư & Bám tài liệu" },
   { icon: Layers, text: "Lộ trình bài giảng 5 bước mạch lạc" },
   { icon: FileCheck2, text: "Đọc mượt PDF · DOCX · PPTX · TXT" },
   { icon: BookOpenCheck, text: "Đối chiếu chính xác từng trang tài liệu" },
@@ -33,10 +34,8 @@ const MARQUEE_ITEMS = [
 
 export default function LandingPage() {
   return (
-    <>
-      <IntroGate />
-      <div className="landing-canvas paper-texture relative flex min-h-dvh flex-col pb-24 lg:pb-0">
-        <AuroraBackdrop variant="landing" />
+    <div className="landing-canvas paper-texture relative flex min-h-dvh flex-col pb-24 lg:pb-0">
+      <AuroraBackdrop variant="landing" />
 
         {/* ───────── Thanh điều hướng pha lê nổi trên đỉnh ───────── */}
         <header className="sticky top-0 z-50 px-3 pt-3 sm:px-5">
@@ -66,7 +65,7 @@ export default function LandingPage() {
               <div className="mx-auto max-w-3xl text-center">
                 <div className="anim-fade-up inline-flex items-center gap-2.5 rounded-full border border-brand/25 bg-surface/85 px-4 py-1.5 text-xs font-semibold text-brand shadow-sm backdrop-blur">
                   <span className="live-dot" aria-hidden />
-                  <span>Không gian học tập AI · Giọng đọc Adam trầm ấm tự nhiên</span>
+                  <span>Không gian học tập AI · Giọng giảng Minh Sơn · Oanh · Adam tự nhiên</span>
                 </div>
 
                 <h1
@@ -86,8 +85,8 @@ export default function LandingPage() {
                   style={{ animationDelay: "140ms" }}
                 >
                   Chỉ cần thả tệp PDF, DOCX, PPTX hoặc TXT — EduFlow tự động biên soạn bài giảng 5
-                  bước có thầy cô viết bảng phấn, giảng bài bằng giọng tự nhiên, kiểm tra nhanh và
-                  nhắc ôn đúng chu kỳ 1 · 3 · 7 ngày.
+                  bước có thầy cô viết bảng phấn, giảng bài tự nhiên, hỗ trợ hỏi đáp AI chuyên sâu
+                  và nhắc ôn đúng chu kỳ 1 · 3 · 7 ngày.
                 </p>
 
                 {/* Cụm nút CTA căn giữa */}
@@ -188,7 +187,6 @@ export default function LandingPage() {
             <LandingDock variant="dock" />
           </div>
         </div>
-      </div>
-    </>
+    </div>
   );
 }

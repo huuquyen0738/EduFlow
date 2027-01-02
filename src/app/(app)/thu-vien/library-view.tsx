@@ -7,6 +7,7 @@ import {
   AlertTriangle,
   ArrowRight,
   ArrowUpDown,
+  AudioLines,
   BookOpen,
   CheckCircle2,
   Clock3,
@@ -15,9 +16,11 @@ import {
   GraduationCap,
   Library,
   Loader2,
+  MessageCircleQuestion,
   Plus,
   RotateCcw,
   Search,
+  Sparkles,
   UploadCloud,
   X,
 } from "lucide-react";
@@ -131,7 +134,7 @@ export function LibraryView({
       cancelled = true;
       if (pollTimer.current) clearTimeout(pollTimer.current);
     };
-  }, [hasProcessing, toast]);
+  }, [hasProcessing, teacher.role, toast]);
 
   const counts = useMemo(
     () => ({
@@ -328,6 +331,13 @@ export function LibraryView({
             </p>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+            <Link
+              href="/hoi-dap"
+              className="inline-flex h-11 items-center gap-2 rounded-xl border border-brand/30 bg-surface/90 px-4 text-sm font-semibold text-brand transition hover:border-brand/50 hover:bg-brand-soft"
+            >
+              <MessageCircleQuestion className="size-[18px]" aria-hidden />
+              <span>Phòng Hỏi đáp AI</span>
+            </Link>
             <button
               type="button"
               onClick={() => openUploadDialog()}
@@ -340,6 +350,78 @@ export function LibraryView({
               <span className="relative z-10">Tải tài liệu lên</span>
             </button>
           </div>
+        </div>
+
+        {/* Sơ đồ 4 phân hệ chức năng bài bản ngay trong Thư viện */}
+        <div className="relative mt-6 grid gap-2.5 border-t border-line/80 pt-5 sm:grid-cols-2 lg:grid-cols-4">
+          <button
+            type="button"
+            onClick={() => openUploadDialog()}
+            className="group flex items-start gap-3 rounded-2xl border border-line bg-surface/80 p-3 text-left transition hover:border-brand/40 hover:bg-surface"
+          >
+            <span className="tile-vibrant tile-violet flex size-9 shrink-0 items-center justify-center rounded-xl">
+              <Sparkles className="size-4" aria-hidden />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-xs font-bold text-ink group-hover:text-brand">
+                1. Soạn bài giảng 5 bước
+              </span>
+              <span className="mt-0.5 block text-[11px] leading-snug text-muted">
+                Tải PDF, DOCX, PPTX, TXT
+              </span>
+            </span>
+          </button>
+
+          <Link
+            href="/hoi-dap"
+            className="group flex items-start gap-3 rounded-2xl border border-line bg-surface/80 p-3 text-left transition hover:border-brand/40 hover:bg-surface"
+          >
+            <span className="tile-vibrant tile-teal flex size-9 shrink-0 items-center justify-center rounded-xl">
+              <MessageCircleQuestion className="size-4" aria-hidden />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-xs font-bold text-ink group-hover:text-brand">
+                2. Chế độ Hỏi đáp AI
+              </span>
+              <span className="mt-0.5 block text-[11px] leading-snug text-muted">
+                Gia sư mở rộng &amp; bám trang
+              </span>
+            </span>
+          </Link>
+
+          <Link
+            href="/on-tap"
+            className="group flex items-start gap-3 rounded-2xl border border-line bg-surface/80 p-3 text-left transition hover:border-brand/40 hover:bg-surface"
+          >
+            <span className="tile-vibrant tile-amber flex size-9 shrink-0 items-center justify-center rounded-xl">
+              <RotateCcw className="size-4" aria-hidden />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-xs font-bold text-ink group-hover:text-brand">
+                3. Ôn tập 1 · 3 · 7 ngày
+              </span>
+              <span className="mt-0.5 block text-[11px] leading-snug text-muted">
+                {dueReviews > 0 ? `${dueReviews} câu đến hạn hôm nay` : "Củng cố trí nhớ dài hạn"}
+              </span>
+            </span>
+          </Link>
+
+          <Link
+            href="/cai-dat"
+            className="group flex items-start gap-3 rounded-2xl border border-line bg-surface/80 p-3 text-left transition hover:border-brand/40 hover:bg-surface"
+          >
+            <span className="tile-vibrant tile-rose flex size-9 shrink-0 items-center justify-center rounded-xl">
+              <AudioLines className="size-4" aria-hidden />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-xs font-bold text-ink group-hover:text-brand">
+                4. Bảng giọng AI tự nhiên
+              </span>
+              <span className="mt-0.5 block text-[11px] leading-snug text-muted">
+                Minh Sơn · Oanh · Neural
+              </span>
+            </span>
+          </Link>
         </div>
       </SpotlightCard>
 

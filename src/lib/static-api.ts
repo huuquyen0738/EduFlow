@@ -13,8 +13,13 @@ import { BrowserExtractionError, extractDocumentBrowser } from "./extract-browse
 import { buildCourseFromPages } from "./generator";
 import { listNotesForUser, toNoteDTO } from "./notes";
 import { ensureProgress } from "./progress";
-import { answerFromPages, pagesFromChunks } from "./qa";
-import { answerQuestionWithAi, type AskHistoryTurn } from "./qa-ai";
+import {
+  describeLearnerContext,
+  parseAskHistory,
+  parseAskMode,
+  runGlobalAsk,
+  runLessonAsk,
+} from "./qa-ai";
 import { buildQuizPayload } from "./quiz";
 import { buildTodayReviews } from "./reviews";
 import { createSampleLibraryFor } from "./seed";
@@ -641,19 +646,6 @@ function parseLevel(raw: string | null): Level {
   return raw === "easy" || raw === "deep" ? raw : "normal";
 }
 
-function parseHistory(value: unknown): AskHistoryTurn[] {
-  if (!Array.isArray(value)) return [];
-  const out: AskHistoryTurn[] = [];
-  for (const item of value.slice(-6)) {
-    if (!item || typeof item !== "object") continue;
-    const obj = item as Record<string, unknown>;
-    const role = obj.role === "user" ? "user" : obj.role === "assistant" ? "assistant" : null;
-    const text = asString(obj.text, 600).replace(/\s+/g, " ").trim();
-    if (role && text) out.push({ role, text });
-  }
-  return out;
-}
-
 async function handleLesson(req: Request, method: string, id: string, action: string | null, url: URL): Promise<Response> {
   const guard = await requireProfile();
   if (!guard.ok) return guard.response;
@@ -719,35 +711,25 @@ async function handleLesson(req: Request, method: string, id: string, action: st
     const owned = findOwnedLesson(db, user.id, id);
     if (!owned) return fail(404, "NOT_FOUND", "Không tìm thấy bài học này.");
     const body = await readJson(req);
-    const question = asString(body?.question, 400);
+    const question = asString(body?.question, 500);
     if (question.length < 3) {
       return fail(422, "VALIDATION", "Em hãy nhập câu hỏi dài hơn một chút (ít nhất 3 ký tự) nhé.");
     }
     const teacher = normalizeTeacherChoice(body?.teacher);
-    const roleLower = teacher === "co" ? "cô" : "thầy";
-    const chunks = db.chunks
-      .filter((c) => c.documentId === owned.doc.id)
-      .sort((a, b) => a.page - b.page);
-    if (chunks.length === 0) {
-      return ok({
-        answer: `Tài liệu này chưa có nội dung văn bản để ${roleLower} tra cứu. Em hãy xem lại bài giảng hoặc tải tài liệu khác nhé.`,
-        pages: [],
-        grounded: false,
-        source: "local",
-      });
-    }
-    const pages = pagesFromChunks(chunks);
-    const history = parseHistory(body?.history);
-    const aiAnswer = await answerQuestionWithAi(question, pages, {
-      lang: owned.doc.language,
-      lessonTitle: owned.lesson.title,
-      docTitle: owned.doc.title,
-      keyPoints: owned.lesson.keyPoints,
+    const mode = parseAskMode(body?.mode, "grounded");
+    const history = parseAskHistory(body?.history);
+    const chunks = db.chunks.filter((c) => c.documentId === owned.doc.id);
+    const response = await runLessonAsk({
+      lesson: owned.lesson,
+      doc: owned.doc,
+      chunks,
+      question,
+      mode,
       history,
       teacher,
+      learnerContext: describeLearnerContext(user),
     });
-    if (aiAnswer) return ok(aiAnswer);
-    return ok(answerFromPages(question, pages, owned.doc.language, teacher));
+    return ok(response);
   }
 
   return fail(404, "NOT_FOUND", "Không tìm thấy API.");
@@ -1017,6 +999,33 @@ async function handleReports(req: Request): Promise<Response> {
   return ok({ ok: true, id: report.id }, 201);
 }
 
+async function handleGlobalAsk(req: Request): Promise<Response> {
+  const guard = await requireProfile();
+  if (!guard.ok) return guard.response;
+  const { user, db } = guard;
+  const body = await readJson(req);
+  const question = asString(body?.question, 600);
+  if (question.length < 3) {
+    return fail(422, "VALIDATION", "Em hãy nhập câu hỏi dài hơn một chút (ít nhất 3 ký tự) nhé.");
+  }
+  const mode = parseAskMode(body?.mode, "tutor");
+  const scope = asString(body?.scope, 140) || (mode === "grounded" ? "all" : "free");
+  const history = parseAskHistory(body?.history);
+  const teacher = normalizeTeacherChoice(body?.teacher);
+
+  const result = await runGlobalAsk({
+    db,
+    user,
+    question,
+    mode,
+    scope,
+    history,
+    teacher,
+  });
+  if (!result.ok) return fail(result.status, result.code, result.message);
+  return ok(result.data);
+}
+
 /* ───────────────────────────── Bộ định tuyến API tĩnh ───────────────────────────── */
 
 export async function handleStaticApi(req: Request, apiPath: string): Promise<Response> {
@@ -1055,6 +1064,9 @@ export async function handleStaticApi(req: Request, apiPath: string): Promise<Re
       }
       if (parts.length === 2) return await handleNotes(req, method, parts[1]);
       return fail(404, "NOT_FOUND", "Không tìm thấy API.");
+    }
+    if (parts.length === 1 && parts[0] === "ask" && method === "POST") {
+      return await handleGlobalAsk(req);
     }
     if (parts.length === 1 && parts[0] === "attempts" && method === "POST") {
       return await handleAttempts(req);

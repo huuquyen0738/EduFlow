@@ -86,41 +86,135 @@ export function isVoiceConfigActive(config: VoiceConfig): boolean {
  * việc này tự động bằng khoá cá nhân của người học.
  */
 export const ELEVENLABS_VI_MODEL = "eleven_turbo_v2_5";
-/** Giọng Adam gốc (premade) của ElevenLabs — trầm ấm, đọc tiếng Việt tự nhiên và chạy được cả với gói Free. */
+/** Giọng Minh Sơn (Tiếng Việt nam) trên ElevenLabs — điềm tĩnh, trầm ấm, chuẩn giảng bài cho Thầy Minh. */
+export const ELEVENLABS_MINH_SON_VOICE_ID = "ObhtJZSfI8Ps4i8lwyVx";
+/** Giọng Oanh (Tiếng Việt nữ) trên ElevenLabs — nhẹ nhàng, trong trẻo, truyền cảm cho Cô My. */
+export const ELEVENLABS_OANH_VOICE_ID = "xeRzNgA5BGMAmllSnOuF";
+/** Giọng Adam gốc (premade) của ElevenLabs — trầm ấm, chạy được cả với gói Free. */
 export const ELEVENLABS_ADAM_VOICE_ID = "pNInz6obpgDQGcFmaJgB";
 /** Giọng Sarah (premade) của ElevenLabs — nữ nhẹ nhàng, dùng được cả gói Free. */
 export const ELEVENLABS_SARAH_VOICE_ID = "EXAVITQu4vr4xnSDxMaL";
 /** Giọng Adam đa ngôn ngữ của Microsoft Azure Speech — đọc tiếng Việt trầm ấm qua thẻ SSML lang. */
 export const AZURE_ADAM_MULTILINGUAL = "en-US-AdamMultilingualNeural";
 
+export interface ElevenLabsVoiceTableEntry {
+  id: string;
+  role: "thay" | "co";
+  teacherName: "Thầy Minh" | "Cô My";
+  voiceName: string;
+  voiceId: string;
+  ownerId?: string;
+  accent: string;
+  style: string;
+  tier: "vietnamese" | "free";
+  recommended?: boolean;
+}
+
+/** Bảng giọng nói ElevenLabs chọn lọc cho Thầy Minh và Cô My. */
+export const ELEVENLABS_VOICE_TABLE: readonly ElevenLabsVoiceTableEntry[] = [
+  {
+    id: "minh-son",
+    role: "thay",
+    teacherName: "Thầy Minh",
+    voiceName: "Minh Sơn",
+    voiceId: ELEVENLABS_MINH_SON_VOICE_ID,
+    accent: "Tiếng Việt · Miền Bắc",
+    style: "Điềm tĩnh, trầm ấm, giảng giải mạch lạc",
+    tier: "vietnamese",
+    recommended: true,
+  },
+  {
+    id: "oanh",
+    role: "co",
+    teacherName: "Cô My",
+    voiceName: "Oanh",
+    voiceId: ELEVENLABS_OANH_VOICE_ID,
+    accent: "Tiếng Việt · Miền Bắc",
+    style: "Trong trẻo, nhẹ nhàng, truyền cảm như podcast",
+    tier: "vietnamese",
+    recommended: true,
+  },
+  {
+    id: "adam",
+    role: "thay",
+    teacherName: "Thầy Minh",
+    voiceName: "Adam",
+    voiceId: ELEVENLABS_ADAM_VOICE_ID,
+    accent: "Đa ngôn ngữ · Trầm dày",
+    style: "Kể chuyện trầm ấm (hỗ trợ cả gói Free)",
+    tier: "free",
+  },
+  {
+    id: "sarah",
+    role: "co",
+    teacherName: "Cô My",
+    voiceName: "Sarah",
+    voiceId: ELEVENLABS_SARAH_VOICE_ID,
+    accent: "Đa ngôn ngữ · Dịu dàng",
+    style: "Mềm mại, dễ nghe (hỗ trợ cả gói Free)",
+    tier: "free",
+  },
+  {
+    id: "trung-caha",
+    role: "thay",
+    teacherName: "Thầy Minh",
+    voiceName: "Trung Caha",
+    voiceId: "ueSxRO0nLF1bj93J2hVt",
+    ownerId: "24af9bca24b537e7fdb690afb6757bedeb6182471c2b54ebf6737884e4b3d8f6",
+    accent: "Tiếng Việt · Miền Bắc",
+    style: "Rõ ràng, chững chạc",
+    tier: "vietnamese",
+  },
+  {
+    id: "kieu-linh",
+    role: "co",
+    teacherName: "Cô My",
+    voiceName: "Kiều Linh",
+    voiceId: "qByVAGjXwGlkcRDJoiHg",
+    ownerId: "ca884bf8fb6a7ba5930a034ff530ea36f1e78c440426909ecca8e834445a273d",
+    accent: "Tiếng Việt · Sài Gòn",
+    style: "Tự tin, sáng giọng",
+    tier: "vietnamese",
+  },
+] as const;
+
 export interface ElevenLabsVietnamesePreset {
   role: "thay" | "co";
   teacher: string;
+  voiceLabel: string;
   label: string;
   accent: string;
   addName: string;
   voiceId: string;
   ownerId: string;
+  searchQuery: string;
+  namePattern: string;
 }
 
 export const ELEVENLABS_VI_PRESETS: Record<"thay" | "co", ElevenLabsVietnamesePreset> = {
   thay: {
     role: "thay",
-    teacher: "Thầy Trung Caha",
-    label: "rõ ràng, chững chạc",
+    teacher: "Thầy Minh (giọng Minh Sơn)",
+    voiceLabel: "Minh Sơn",
+    label: "điềm tĩnh, trầm ấm, giảng bài rõ ràng",
     accent: "miền Bắc",
-    addName: "EduFlow · Thầy Trung Caha",
-    voiceId: "ueSxRO0nLF1bj93J2hVt",
-    ownerId: "24af9bca24b537e7fdb690afb6757bedeb6182471c2b54ebf6737884e4b3d8f6",
+    addName: "EduFlow · Thầy Minh Sơn",
+    voiceId: ELEVENLABS_MINH_SON_VOICE_ID,
+    ownerId: "",
+    searchQuery: "Minh Son",
+    namePattern: "minh\\s*s[oơ]n",
   },
   co: {
     role: "co",
-    teacher: "Cô Kiều Linh",
-    label: "tự tin, truyền cảm",
-    accent: "Sài Gòn",
-    addName: "EduFlow · Cô Kiều Linh",
-    voiceId: "qByVAGjXwGlkcRDJoiHg",
-    ownerId: "ca884bf8fb6a7ba5930a034ff530ea36f1e78c440426909ecca8e834445a273d",
+    teacher: "Cô My (giọng Oanh)",
+    voiceLabel: "Oanh",
+    label: "trong trẻo, nhẹ nhàng, truyền cảm",
+    accent: "miền Bắc",
+    addName: "EduFlow · Cô Oanh",
+    voiceId: ELEVENLABS_OANH_VOICE_ID,
+    ownerId: "",
+    searchQuery: "Oanh",
+    namePattern: "\\boanh\\b",
   },
 };
 
@@ -138,8 +232,8 @@ export const VOICE_DEFAULTS: Record<
   },
   elevenlabs: {
     label: "ElevenLabs",
-    thay: ELEVENLABS_ADAM_VOICE_ID,
-    co: ELEVENLABS_SARAH_VOICE_ID,
+    thay: ELEVENLABS_MINH_SON_VOICE_ID,
+    co: ELEVENLABS_OANH_VOICE_ID,
     model: ELEVENLABS_VI_MODEL,
     region: "",
   },
@@ -379,7 +473,7 @@ function elevenLabsErrorMessage(status: number, body: string): string {
     code === "paid_plan_required" ||
     /Free users cannot use library voices/i.test(apiMessage)
   ) {
-    return "Gói Free ElevenLabs chưa dùng được giọng thư viện (Thầy Trung Caha / Cô Kiều Linh) qua API. Thầy bấm “Dùng giọng Adam (hỗ trợ gói Free)” ngay bên dưới, hoặc nâng cấp lên Starter trở lên nhé.";
+    return "Gói Free ElevenLabs chưa dùng được giọng thư viện (Minh Sơn / Oanh) qua API. Thầy bấm chọn cặp “Adam + Sarah (hỗ trợ gói Free)” trong bảng giọng nói bên dưới, hoặc nâng cấp lên Starter trở lên nhé.";
   }
   if (
     status === 401 ||
@@ -405,13 +499,67 @@ function findPresetVoice(
   voices: ElevenLabsVoiceSummary[],
   preset: ElevenLabsVietnamesePreset,
 ): string | null {
+  const re = preset.namePattern ? new RegExp(preset.namePattern, "iu") : null;
   const match = voices.find((voice) => {
     if (!voice || typeof voice.voice_id !== "string") return false;
+    if (voice.voice_id === preset.voiceId) return true;
     if (voice.name === preset.addName) return true;
     const original = voice.sharing?.original_voice_id;
-    return typeof original === "string" && original === preset.voiceId;
+    if (typeof original === "string" && original === preset.voiceId) return true;
+    if (re && typeof voice.name === "string" && re.test(voice.name)) return true;
+    return false;
   });
   return typeof match?.voice_id === "string" ? match.voice_id : null;
+}
+
+interface SharedVoiceCandidate {
+  voice_id?: unknown;
+  public_owner_id?: unknown;
+  name?: unknown;
+}
+
+async function resolveSharedVoiceOwner(
+  apiKey: string,
+  preset: ElevenLabsVietnamesePreset,
+): Promise<{ ownerId: string; voiceId: string } | null> {
+  if (preset.ownerId) {
+    return { ownerId: preset.ownerId, voiceId: preset.voiceId };
+  }
+  const url = new URL("https://api.elevenlabs.io/v1/shared-voices");
+  url.searchParams.set("page_size", "30");
+  url.searchParams.set("search", preset.searchQuery || preset.voiceLabel);
+  const res = await fetch(url.toString(), {
+    headers: { accept: "application/json", "xi-api-key": apiKey },
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (!res.ok) return null;
+  const data = (await res.json()) as { voices?: SharedVoiceCandidate[] };
+  const list = Array.isArray(data.voices) ? data.voices : [];
+  const exact = list.find(
+    (v) =>
+      v &&
+      v.voice_id === preset.voiceId &&
+      typeof v.public_owner_id === "string" &&
+      v.public_owner_id.length > 0,
+  );
+  if (exact && typeof exact.public_owner_id === "string") {
+    return { ownerId: exact.public_owner_id, voiceId: preset.voiceId };
+  }
+  const re = preset.namePattern ? new RegExp(preset.namePattern, "iu") : null;
+  const byName = list.find(
+    (v) =>
+      v &&
+      typeof v.voice_id === "string" &&
+      typeof v.public_owner_id === "string" &&
+      v.public_owner_id.length > 0 &&
+      re &&
+      typeof v.name === "string" &&
+      re.test(v.name),
+  );
+  if (byName && typeof byName.public_owner_id === "string" && typeof byName.voice_id === "string") {
+    return { ownerId: byName.public_owner_id, voiceId: byName.voice_id };
+  }
+  return null;
 }
 
 async function listElevenLabsAccountVoices(apiKey: string): Promise<ElevenLabsVoiceSummary[]> {
@@ -445,8 +593,13 @@ async function addVietnamesePresetToAccount(
   apiKey: string,
   preset: ElevenLabsVietnamesePreset,
 ): Promise<string> {
+  const resolved = await resolveSharedVoiceOwner(apiKey, preset);
+  if (!resolved) {
+    // Nếu khoá chưa bật quyền tìm Voice Library, dùng trực tiếp voiceId của Minh Sơn / Oanh.
+    return preset.voiceId;
+  }
   const res = await fetch(
-    `https://api.elevenlabs.io/v1/voices/add/${encodeURIComponent(preset.ownerId)}/${encodeURIComponent(preset.voiceId)}`,
+    `https://api.elevenlabs.io/v1/voices/add/${encodeURIComponent(resolved.ownerId)}/${encodeURIComponent(resolved.voiceId)}`,
     {
       method: "POST",
       headers: {
@@ -464,7 +617,7 @@ async function addVietnamesePresetToAccount(
   }
   const data = (await res.json()) as { voice_id?: unknown };
   if (typeof data.voice_id !== "string" || !data.voice_id) {
-    throw new Error("ElevenLabs không trả về voice ID sau khi thêm giọng Việt.");
+    return resolved.voiceId;
   }
   return data.voice_id;
 }

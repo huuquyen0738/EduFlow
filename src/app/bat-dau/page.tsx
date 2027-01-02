@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { OnboardingGate } from "./onboarding-gate";
 
 export const metadata: Metadata = {
-  title: "Khảo sát 30 giây",
+  title: "Giới thiệu & Bắt đầu",
   description:
-    "Cho thầy biết tên, em là học sinh hay sinh viên, lớp mấy và ngành gì — không cần đăng nhập hay mật khẩu.",
+    "Tìm hiểu nhanh cách EduFlow hoạt động và thiết lập hồ sơ học tập cá nhân trong 30 giây — không cần đăng nhập hay mật khẩu.",
 };
 
 export default function OnboardingPage() {

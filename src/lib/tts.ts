@@ -34,7 +34,7 @@ const PROVIDER_DEFAULTS: Record<
   azure: { thay: "vi-VN-NamMinhNeural", co: "vi-VN-HoaiMyNeural" },
   googlecloud: { thay: "vi-VN-Neural2-D", co: "vi-VN-Neural2-A" },
   openai: { thay: "onyx", co: "nova" },
-  elevenlabs: { thay: "pNInz6obpgDQGcFmaJgB", co: "EXAVITQu4vr4xnSDxMaL" },
+  elevenlabs: { thay: "ObhtJZSfI8Ps4i8lwyVx", co: "xeRzNgA5BGMAmllSnOuF" },
   fpt: { thay: "leminh", co: "banmai" },
 };
 

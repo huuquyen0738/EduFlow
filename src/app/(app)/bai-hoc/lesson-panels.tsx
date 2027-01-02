@@ -1,9 +1,11 @@
 "use client";
 
 import { memo, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
 import {
   ArrowUpRight,
   BookOpen,
+  BookOpenCheck,
   Check,
   CircleHelp,
   ListVideo,
@@ -14,16 +16,20 @@ import {
   Quote,
   Send,
   Sparkles,
+  Square,
   StickyNote,
   Trash2,
   TriangleAlert,
+  Volume2,
 } from "lucide-react";
 import { useToast } from "@/components/toast";
 import { teacherRole, type TeacherVariant } from "@/components/teacher";
-import { apiSend, errorMessage } from "@/lib/client";
+import { apiSend, errorMessage, getEffectiveVoiceRate, getPreferredRate, getPreferredVoiceStyle } from "@/lib/client";
+import { askHref } from "@/lib/paths";
 import { PHASE_LABELS } from "@/lib/speech";
 import { adaptTeacherText } from "@/lib/teacher-address";
-import type { AskResponse, NoteDTO, Sentence } from "@/lib/types";
+import { resolveSpeech } from "@/lib/tts-url";
+import type { AskMode, AskResponse, NoteDTO, Sentence } from "@/lib/types";
 import { cn, formatRelativeDate } from "@/lib/utils";
 
 export type PanelTab = "content" | "ask" | "notes";
@@ -35,6 +41,7 @@ interface ChatMessage {
   pages?: number[];
   grounded?: boolean;
   source?: "local" | "ai";
+  mode?: AskMode;
   refused?: boolean;
 }
 
@@ -306,12 +313,81 @@ function AskPanel({
 }) {
   const { toast } = useToast();
   const teacher = teacherRole(teacherVariant);
+  const [mode, setMode] = useState<AskMode>("grounded");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [asking, setAsking] = useState(false);
+  const [speakingId, setSpeakingId] = useState<string | null>(null);
+  const [loadingAudioId, setLoadingAudioId] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const msgCounterRef = useRef(0);
+  const audioRef = useRef<{ el: HTMLAudioElement | null; revoke: (() => void) | null; cancelled: boolean }>({
+    el: null,
+    revoke: null,
+    cancelled: false,
+  });
+
+  const stopAudio = () => {
+    audioRef.current.cancelled = true;
+    if (audioRef.current.el) {
+      audioRef.current.el.pause();
+      audioRef.current.el.src = "";
+      audioRef.current.el = null;
+    }
+    if (audioRef.current.revoke) {
+      audioRef.current.revoke();
+      audioRef.current.revoke = null;
+    }
+    setSpeakingId(null);
+    setLoadingAudioId(null);
+  };
+
+  useEffect(() => () => stopAudio(), []);
+
+  async function toggleSpeakMessage(msg: ChatMessage) {
+    if (speakingId === msg.id || loadingAudioId === msg.id) {
+      stopAudio();
+      return;
+    }
+    stopAudio();
+    audioRef.current.cancelled = false;
+    setLoadingAudioId(msg.id);
+    try {
+      const style = getPreferredVoiceStyle();
+      const rate = getPreferredRate();
+      const resolved = await resolveSpeech(msg.text, teacherVariant, "vi", { style, rate });
+      if (audioRef.current.cancelled) {
+        resolved.revoke();
+        return;
+      }
+      audioRef.current.revoke = resolved.revoke;
+      if (resolved.fallbackReason) toast(resolved.fallbackReason, "info");
+      setLoadingAudioId(null);
+      setSpeakingId(msg.id);
+
+      const playbackRate = resolved.bakedRate ? 1 : getEffectiveVoiceRate(rate, style);
+      for (const url of resolved.urls) {
+        if (audioRef.current.cancelled) break;
+        await new Promise<void>((resolve, reject) => {
+          const el = new Audio(url);
+          el.playbackRate = playbackRate;
+          audioRef.current.el = el;
+          el.onended = () => resolve();
+          el.onerror = () => reject(new Error("Không phát được âm thanh câu trả lời."));
+          el.play().catch(reject);
+        });
+      }
+    } catch {
+      if (!audioRef.current.cancelled) {
+        toast("Tạm thời chưa phát được giọng đọc cho câu trả lời này.", "info");
+      }
+    } finally {
+      if (!audioRef.current.cancelled) {
+        stopAudio();
+      }
+    }
+  }
 
   const nextMessageId = (prefix: string) => {
     msgCounterRef.current += 1;
@@ -324,6 +400,14 @@ function AskPanel({
       const clean = s.replace(/\s+/g, " ").trim();
       if (clean.length >= 6 && !out.includes(clean)) out.push(clean);
     };
+    if (mode === "tutor") {
+      if (lessonTitle) {
+        add(`Giải thích sâu và cho ví dụ thực tế về ${lessonTitle.replace(/[.?]+$/, "")}`);
+      }
+      add("Đặt cho em 2 câu hỏi tự kiểm tra ngắn về bài này");
+      add("Tóm tắt dễ nhớ nhất những ý trọng tâm của bài học");
+      return out.slice(0, 3);
+    }
     if (lessonTitle) add(`${lessonTitle.replace(/[.?]+$/, "")} là gì?`);
     for (const kp of keyPoints) {
       if (out.length >= 3) break;
@@ -334,7 +418,7 @@ function AskPanel({
       add("Giải thích giúp em phần quan trọng nhất");
     }
     return out.slice(0, 3);
-  }, [lessonTitle, keyPoints]);
+  }, [lessonTitle, keyPoints, mode]);
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -355,6 +439,7 @@ function AskPanel({
     try {
       const res = await apiSend<AskResponse>(`/api/lessons/${lessonId}/ask`, "POST", {
         question: q,
+        mode,
         history,
         teacher: teacherVariant,
       });
@@ -367,6 +452,7 @@ function AskPanel({
           pages: res.pages,
           grounded: res.grounded,
           source: res.source,
+          mode: res.mode ?? mode,
           refused: res.refused,
         },
       ]);
@@ -401,25 +487,76 @@ function AskPanel({
 
   return (
     <div className="flex flex-col">
+      {/* Thanh chuyển chế độ Hỏi đáp AI + lối tắt Phòng Hỏi đáp */}
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-surface-2/75 p-1.5">
+        <div className="grid flex-1 grid-cols-2 gap-1" role="tablist" aria-label="Chế độ hỏi đáp">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === "grounded"}
+            onClick={() => setMode("grounded")}
+            className={cn(
+              "inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold transition",
+              mode === "grounded"
+                ? "bg-surface text-brand shadow-sm ring-1 ring-brand/25"
+                : "text-muted hover:text-ink-2",
+            )}
+          >
+            <BookOpenCheck className="size-3.5 shrink-0" aria-hidden />
+            <span className="truncate">Bám sát tài liệu</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === "tutor"}
+            onClick={() => setMode("tutor")}
+            className={cn(
+              "inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold transition",
+              mode === "tutor"
+                ? "bg-primary text-primary-ink shadow-sm"
+                : "text-muted hover:text-ink-2",
+            )}
+          >
+            <Sparkles className="size-3.5 shrink-0" aria-hidden />
+            <span className="truncate">Gia sư AI mở rộng</span>
+          </button>
+        </div>
+        <Link
+          href={askHref({ mode })}
+          className="inline-flex items-center gap-1 rounded-xl border border-line bg-surface px-2.5 py-1.5 text-[11px] font-semibold text-ink-2 transition hover:border-brand/40 hover:text-brand"
+          title="Mở Phòng Hỏi đáp AI toàn màn hình"
+        >
+          Phòng Hỏi đáp
+          <ArrowUpRight className="size-3" aria-hidden />
+        </Link>
+      </div>
+
       <div
         ref={scrollRef}
-        className="thin-scrollbar min-h-[280px] max-h-[440px] space-y-3.5 overflow-y-auto pr-1"
+        className="thin-scrollbar min-h-[260px] max-h-[430px] space-y-3.5 overflow-y-auto pr-1"
       >
         {messages.length === 0 ? (
-          <div className="flex flex-col items-center px-2 py-5 text-center">
+          <div className="flex flex-col items-center px-2 py-4 text-center">
             <span className="flex size-12 items-center justify-center rounded-2xl bg-brand-soft text-brand">
-              <MessageCircleQuestion className="size-5.5" aria-hidden />
+              {mode === "tutor" ? (
+                <Sparkles className="size-5.5" aria-hidden />
+              ) : (
+                <MessageCircleQuestion className="size-5.5" aria-hidden />
+              )}
             </span>
             <h3 className="mt-3 font-serif text-lg font-semibold text-ink">
-              Có chỗ nào chưa rõ, em hỏi {teacher.roleLower} nhé
+              {mode === "tutor"
+                ? `Hỏi sâu & mở rộng cùng ${teacher.title}`
+                : `Có chỗ nào chưa rõ, em hỏi ${teacher.roleLower} nhé`}
             </h3>
             <p className="mt-1.5 max-w-xs text-[13px] leading-relaxed text-muted">
-              {teacher.role} tra ngay trong tài liệu của em và luôn nói rõ thông tin nằm ở trang
-              nào. {teacher.role} không bịa nội dung ngoài tài liệu.
+              {mode === "tutor"
+                ? `${teacher.role} vừa đối chiếu tài liệu của em vừa giải thích bản chất, lấy thêm ví dụ đời sống và tạo câu hỏi luyện tập.`
+                : `${teacher.role} chỉ tra cứu trong tài liệu của em và luôn ghi rõ thông tin nằm ở trang nào — không bịa ngoài bài.`}
             </p>
             <div className="mt-4 w-full space-y-2">
               <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">
-                Em có thể hỏi
+                Gợi ý câu hỏi
               </p>
               {suggestions.map((s) => (
                 <button
@@ -451,20 +588,30 @@ function AskPanel({
                   <div
                     className={cn(
                       "rounded-2xl rounded-tl-md border px-3.5 py-2.5",
-                      m.grounded === false
+                      m.mode !== "tutor" && m.grounded === false
                         ? "border-accent/35 bg-accent-soft/70"
                         : "border-line bg-surface-2",
                     )}
                   >
-                    {m.source === "ai" || m.grounded === false ? (
-                      <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
-                        {m.source === "ai" ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-brand">
+                    <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {m.mode === "tutor" ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-primary/12 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-brand">
                             <Sparkles className="size-3" aria-hidden />
-                            AI trả lời
+                            Gia sư AI
                           </span>
-                        ) : null}
-                        {m.grounded === false ? (
+                        ) : m.source === "ai" ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-brand">
+                            <BookOpenCheck className="size-3" aria-hidden />
+                            AI bám tài liệu
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-surface px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-ink-2">
+                            <BookOpen className="size-3 text-brand" aria-hidden />
+                            Tra cứu trang
+                          </span>
+                        )}
+                        {m.mode !== "tutor" && m.grounded === false ? (
                           <span
                             className={cn(
                               "inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide",
@@ -476,7 +623,27 @@ function AskPanel({
                           </span>
                         ) : null}
                       </div>
-                    ) : null}
+                      <button
+                        type="button"
+                        onClick={() => void toggleSpeakMessage(m)}
+                        className={cn(
+                          "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold transition",
+                          speakingId === m.id
+                            ? "border-brand bg-brand-soft text-brand"
+                            : "border-line bg-surface text-ink-2 hover:border-brand/40 hover:text-brand",
+                        )}
+                        aria-label={speakingId === m.id ? "Dừng đọc câu trả lời" : "Nghe đọc câu trả lời"}
+                      >
+                        {loadingAudioId === m.id ? (
+                          <Loader2 className="size-3 animate-spin" aria-hidden />
+                        ) : speakingId === m.id ? (
+                          <Square className="size-2.5 fill-current" aria-hidden />
+                        ) : (
+                          <Volume2 className="size-3" aria-hidden />
+                        )}
+                        {speakingId === m.id ? "Dừng" : "Nghe đọc"}
+                      </button>
+                    </div>
                     <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-ink-2">
                       {m.text}
                     </p>
@@ -510,7 +677,9 @@ function AskPanel({
             </span>
             <div className="inline-flex items-center gap-2 rounded-2xl rounded-tl-md border border-line bg-surface-2 px-3.5 py-2.5 text-[13px] text-muted">
               <Loader2 className="size-3.5 animate-spin text-brand" aria-hidden />
-              {teacher.role} đang tra trong tài liệu…
+              {mode === "tutor"
+                ? `${teacher.role} đang suy nghĩ và biên soạn lời giải…`
+                : `${teacher.role} đang tra trong tài liệu…`}
             </div>
           </div>
         ) : null}
@@ -539,9 +708,13 @@ function AskPanel({
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            maxLength={400}
+            maxLength={500}
             disabled={asking}
-            placeholder={`Hỏi ${teacher.roleLower} về nội dung tài liệu…`}
+            placeholder={
+              mode === "tutor"
+                ? `Hỏi sâu, xin ví dụ hoặc bài tập từ ${teacher.roleLower}…`
+                : `Hỏi ${teacher.roleLower} về nội dung tài liệu…`
+            }
             aria-label={`Câu hỏi cho ${teacher.roleLower}`}
             className="h-9 min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-muted disabled:opacity-60"
           />
@@ -559,8 +732,9 @@ function AskPanel({
           </button>
         </div>
         <p className="mt-2 px-1 text-[11px] leading-relaxed text-muted">
-          Câu trả lời chỉ dựa trên nội dung tài liệu em đã tải lên, kèm số trang trích dẫn. Khi AI
-          xử lý, chỉ đoạn trích liên quan được gửi tới nhà cung cấp AI.
+          {mode === "tutor"
+            ? "Chế độ Gia sư AI mở rộng: đối chiếu tài liệu (kèm trang nếu có) và được giải thích sâu, thêm ví dụ hoặc câu hỏi luyện tập."
+            : "Chế độ Bám sát tài liệu: câu trả lời chỉ dựa trên tài liệu em đã tải lên, kèm số trang trích dẫn."}
         </p>
       </form>
     </div>
