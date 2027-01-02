@@ -21,6 +21,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { DocCover } from "@/components/doc-cover";
+import { SpotlightCard } from "@/components/motion";
 import { teacherRole, useTeacherVariant } from "@/components/teacher";
 import { LEARNER_TYPE_LABELS } from "@/lib/constants";
 import { docHref, lessonHref } from "@/lib/paths";
@@ -143,18 +144,18 @@ export function ProgressView({
           {nextSubject?.nextLessonId ? (
             <Link
               href={lessonHref(nextSubject.nextLessonId)}
-              className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-ink shadow-[0_12px_22px_-14px_rgba(9, 86, 158,0.9)] transition hover:bg-primary-hover"
+              className="btn-vibrant inline-flex h-11 items-center gap-1.5 rounded-xl px-4.5 text-sm font-semibold active:scale-[0.98]"
             >
-              <BookOpen className="size-4" aria-hidden />
-              Học tiếp bài đang dở
+              <BookOpen className="relative z-10 size-4" aria-hidden />
+              <span className="relative z-10">Học tiếp bài đang dở</span>
             </Link>
           ) : (
             <Link
               href="/thu-vien"
-              className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-ink shadow-[0_12px_22px_-14px_rgba(9, 86, 158,0.9)] transition hover:bg-primary-hover"
+              className="btn-vibrant inline-flex h-11 items-center gap-1.5 rounded-xl px-4.5 text-sm font-semibold active:scale-[0.98]"
             >
-              <BookOpen className="size-4" aria-hidden />
-              Vào thư viện
+              <BookOpen className="relative z-10 size-4" aria-hidden />
+              <span className="relative z-10">Vào thư viện</span>
             </Link>
           )}
         </div>
@@ -328,11 +329,12 @@ export function ProgressView({
       ) : (
         <>
           {/* ───────── Thẻ số liệu ───────── */}
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {statCards.map((card) => (
-              <div
+          <div className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
+            {statCards.map((card, idx) => (
+              <SpotlightCard
                 key={card.label}
-                className="glass-card rounded-[24px] p-4.5 sm:p-5"
+                style={{ animationDelay: `${idx * 60}ms` }}
+                className="anim-fade-up rounded-[24px] p-4.5 transition-transform duration-300 hover:-translate-y-0.5 sm:p-5"
               >
                 <div className="flex items-start justify-between gap-3">
                   <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted">
@@ -351,7 +353,7 @@ export function ProgressView({
                   {card.value}
                 </p>
                 <p className="mt-2 text-[12px] leading-relaxed text-muted">{card.hint}</p>
-              </div>
+              </SpotlightCard>
             ))}
           </div>
 

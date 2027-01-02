@@ -153,19 +153,25 @@ export function AppShell({
             onClick={onNavigate}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
+              "group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200",
               active
-                ? "bg-primary text-primary-ink shadow-[0_10px_20px_-12px_rgba(9, 86, 158,0.8)]"
-                : "text-ink-2 hover:bg-surface-2 hover:text-ink",
+                ? "btn-vibrant font-semibold text-white"
+                : "text-ink-2 hover:translate-x-0.5 hover:bg-surface-2 hover:text-ink",
             )}
           >
-            <item.icon className={cn("size-[18px] shrink-0", active ? "" : "text-muted group-hover:text-brand")} aria-hidden />
-            <span className="flex-1">{item.label}</span>
+            <item.icon
+              className={cn(
+                "relative z-10 size-[18px] shrink-0 transition-transform duration-200 group-hover:scale-105",
+                active ? "" : "text-muted group-hover:text-brand",
+              )}
+              aria-hidden
+            />
+            <span className="relative z-10 flex-1">{item.label}</span>
             {item.href === "/on-tap" && due > 0 ? (
               <span
                 className={cn(
-                  "inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold",
-                  active ? "bg-white/20 text-primary-ink" : "bg-accent text-accent-ink",
+                  "relative z-10 inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold",
+                  active ? "bg-white/22 text-white" : "bg-accent text-accent-ink",
                 )}
               >
                 {due > 9 ? "9+" : due}
@@ -212,10 +218,10 @@ export function AppShell({
         <button
           type="button"
           onClick={() => setUploadOpen(true)}
-          className="mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-ink shadow-[0_10px_22px_-12px_rgba(11,105,199,0.55)] transition hover:bg-primary-hover active:scale-[0.99]"
+          className="btn-vibrant mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold active:scale-[0.98]"
         >
-          <Plus className="size-[18px]" aria-hidden />
-          Tải tài liệu lên
+          <Plus className="relative z-10 size-[18px]" aria-hidden />
+          <span className="relative z-10">Tải tài liệu lên</span>
         </button>
 
         <div className="mt-7 px-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">
@@ -233,8 +239,12 @@ export function AppShell({
                 : "border-line bg-surface hover:border-line-strong hover:bg-surface-2",
             )}
           >
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-soft font-serif text-sm font-bold text-accent-ink">
+            <span className="relative flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-soft font-serif text-sm font-bold text-accent-ink">
               {initialsOf(user.name)}
+              <span
+                className="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full border-2 border-surface bg-success"
+                aria-hidden
+              />
             </span>
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-semibold text-ink">{user.name}</span>

@@ -13,6 +13,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { Logo } from "@/components/logo";
+import { Reveal, SpotlightCard } from "@/components/motion";
 import { Teacher } from "@/components/teacher";
 import { APK_URL, REPO_URL } from "@/lib/site-links";
 
@@ -57,92 +58,98 @@ export function SampleLibrarySection() {
   return (
     <section
       id="thu-vien-mau"
-      className="relative scroll-mt-24 border-y border-white/45 bg-white/25 py-14 backdrop-blur-[2px] dark:border-white/10 dark:bg-white/[0.035] sm:py-20"
+      className="relative scroll-mt-24 border-y border-line/80 bg-surface/45 py-16 backdrop-blur-[2px] sm:py-22"
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
+        <Reveal className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
           <div className="max-w-2xl">
             <span className="section-eyebrow">Thư viện mẫu</span>
-            <h2 className="mt-4 font-serif text-[2rem] font-semibold leading-[1.12] tracking-[-0.025em] text-ink sm:text-[2.55rem]">
-              Học thử với hai tài liệu{" "}
-              <span className="italic text-brand">soạn sẵn.</span>
+            <h2 className="mt-4 font-serif text-[2.05rem] font-semibold leading-[1.12] tracking-[-0.025em] text-ink sm:text-[2.6rem]">
+              Học thử ngay với hai khóa{" "}
+              <span className="italic text-brand">biên soạn sẵn.</span>
             </h2>
             <p className="mt-3 text-base leading-relaxed text-ink-2">
-              Tặng kèm sau khảo sát 30 giây — em xem thầy cô giảng trước khi tải tài liệu của mình.
+              Tặng kèm ngay sau khảo sát 30 giây — nghe giọng giảng mẫu và làm bài kiểm tra trước
+              khi tải tài liệu riêng của bạn.
             </p>
           </div>
           <Link
             href="/thu-vien"
-            className="inline-flex w-fit items-center gap-1.5 rounded-full border border-white/70 bg-white/60 px-4 py-2.5 text-sm font-semibold text-ink-2 transition hover:border-brand/40 hover:text-brand dark:border-white/10 dark:bg-white/[0.06]"
+            className="inline-flex w-fit items-center gap-1.5 rounded-full border border-line bg-surface px-4.5 py-2.5 text-sm font-semibold text-ink-2 shadow-sm transition hover:-translate-y-0.5 hover:border-brand/40 hover:text-brand"
           >
             Mở thư viện
             <ArrowUpRight className="size-4" aria-hidden />
           </Link>
-        </div>
+        </Reveal>
 
-        <div className="mt-8 grid gap-5 md:grid-cols-2">
-          {SAMPLES.map((sample) => (
-            <Link
-              key={sample.title}
-              href="/thu-vien"
-              className="glass-card group flex flex-col overflow-hidden rounded-[28px] transition-transform duration-300 hover:-translate-y-1"
-            >
-              <div className={`relative min-h-[190px] overflow-hidden p-5 sm:min-h-[206px] sm:p-6 ${sample.band}`}>
-                <sample.icon
-                  className="pointer-events-none absolute -bottom-6 -right-4 size-36 text-white/10"
-                  aria-hidden
-                />
-                <div className="relative flex items-center justify-between gap-2">
-                  <span
-                    className={`rounded-full border px-3 py-1 text-[11px] font-bold uppercase tracking-[0.12em] ${sample.chip}`}
+        <div className="mt-9 grid gap-6 md:grid-cols-2">
+          {SAMPLES.map((sample, idx) => (
+            <Reveal key={sample.title} delay={idx * 110} variant="up" className="flex">
+              <SpotlightCard className="group flex w-full flex-col overflow-hidden rounded-[28px] transition-transform duration-300 hover:-translate-y-1.5">
+                <Link href="/thu-vien" className="flex flex-1 flex-col">
+                  <div
+                    className={`relative min-h-[196px] overflow-hidden p-5 sm:min-h-[212px] sm:p-6 ${sample.band}`}
                   >
-                    {sample.subject}
-                  </span>
-                  <span className="rounded-full bg-black/20 px-2.5 py-1 text-[11px] font-semibold text-white/85">
-                    Tài liệu mẫu
-                  </span>
-                </div>
-                <div className="relative mt-6">
-                  <p className={`font-hand text-lg ${sample.hand}`}>{sample.chapter}</p>
-                  <h3 className="mt-1 max-w-[18ch] font-serif text-[1.55rem] font-semibold leading-[1.15] tracking-[-0.01em] sm:text-[1.75rem]">
-                    {sample.title}
-                  </h3>
-                </div>
-              </div>
-              <div className="flex flex-1 flex-col p-5 sm:p-6">
-                <div className="flex flex-wrap gap-1.5 text-[11px] font-semibold text-ink-2">
-                  {sample.tags.map((t) => (
-                    <span key={t} className="rounded-full bg-surface-2 px-2.5 py-1">
-                      {t}
-                    </span>
-                  ))}
-                </div>
-                <ul className="mt-4 space-y-2">
-                  {sample.items.map((t) => (
-                    <li key={t} className="flex items-start gap-2.5 text-sm leading-relaxed text-ink-2">
+                    <sample.icon
+                      className="pointer-events-none absolute -bottom-6 -right-4 size-38 text-white/12 transition-transform duration-500 group-hover:scale-110 group-hover:-rotate-6"
+                      aria-hidden
+                    />
+                    <div className="relative flex items-center justify-between gap-2">
                       <span
-                        className={`mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full ${sample.dot}`}
+                        className={`rounded-full border px-3 py-1 text-[11px] font-bold uppercase tracking-[0.12em] ${sample.chip}`}
                       >
-                        <Check className="size-3" strokeWidth={3} aria-hidden />
+                        {sample.subject}
                       </span>
-                      {t}
-                    </li>
-                  ))}
-                </ul>
-                <div className="mt-5 flex items-center justify-between border-t border-line pt-4">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted">
-                    <Gift className="size-3.5 text-accent-hover" aria-hidden />
-                    Tặng kèm sau khảo sát
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand">
-                    Vào học thử
-                    <span className="flex size-8 items-center justify-center rounded-full bg-primary text-primary-ink transition group-hover:translate-x-0.5">
-                      <ArrowRight className="size-4" aria-hidden />
-                    </span>
-                  </span>
-                </div>
-              </div>
-            </Link>
+                      <span className="rounded-full bg-black/22 px-2.5 py-1 text-[11px] font-semibold text-white/90 backdrop-blur-sm">
+                        Tài liệu mẫu
+                      </span>
+                    </div>
+                    <div className="relative mt-6">
+                      <p className={`font-hand text-lg ${sample.hand}`}>{sample.chapter}</p>
+                      <h3 className="mt-1 max-w-[19ch] font-serif text-[1.55rem] font-semibold leading-[1.15] tracking-[-0.01em] sm:text-[1.78rem]">
+                        {sample.title}
+                      </h3>
+                    </div>
+                  </div>
+                  <div className="flex flex-1 flex-col p-5 sm:p-6">
+                    <div className="flex flex-wrap gap-1.5 text-[11px] font-semibold text-ink-2">
+                      {sample.tags.map((t) => (
+                        <span key={t} className="rounded-full bg-surface-2 px-2.5 py-1">
+                          {t}
+                        </span>
+                      ))}
+                    </div>
+                    <ul className="mt-4 space-y-2.5">
+                      {sample.items.map((t) => (
+                        <li
+                          key={t}
+                          className="flex items-start gap-2.5 text-sm leading-relaxed text-ink-2"
+                        >
+                          <span
+                            className={`mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full ${sample.dot}`}
+                          >
+                            <Check className="size-3" strokeWidth={3} aria-hidden />
+                          </span>
+                          {t}
+                        </li>
+                      ))}
+                    </ul>
+                    <div className="mt-5 flex items-center justify-between border-t border-line pt-4">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted">
+                        <Gift className="size-3.5 text-accent-hover" aria-hidden />
+                        Tặng sẵn trong thư viện
+                      </span>
+                      <span className="inline-flex items-center gap-2 text-sm font-semibold text-brand">
+                        Vào học thử
+                        <span className="flex size-8 items-center justify-center rounded-full bg-primary text-primary-ink shadow-sm transition-transform duration-300 group-hover:translate-x-1">
+                          <ArrowRight className="size-4" aria-hidden />
+                        </span>
+                      </span>
+                    </div>
+                  </div>
+                </Link>
+              </SpotlightCard>
+            </Reveal>
           ))}
         </div>
       </div>
@@ -154,67 +161,69 @@ export function SampleLibrarySection() {
 
 const FAQS = [
   {
-    q: "Có cần đăng nhập không?",
-    a: "Không. Hồ sơ học tập lưu ngay trên trình duyệt hoặc thiết bị của em. Em sửa được bất cứ lúc nào trong Cài đặt.",
+    q: "Có cần tạo tài khoản hay đăng nhập không?",
+    a: "Không. Hồ sơ học tập lưu ngay trên trình duyệt hoặc thiết bị của em. Em sửa thông tin hoặc xuất tệp sao lưu JSON bất cứ lúc nào trong Cài đặt.",
   },
   {
-    q: "Tài liệu của em lưu ở đâu?",
-    a: "Ngay trên máy em (IndexedDB), không gửi lên máy chủ. Hai tính năng AI dùng khi mạng cho phép; khi bận, EduFlow vẫn trả lời và phân tích cục bộ từ tài liệu.",
+    q: "Giọng đọc trầm ấm kiểu Adam hoạt động như thế nào?",
+    a: "EduFlow tích hợp sẵn chế độ âm sắc Adam trầm ấm ngay trên bộ giọng Neural chạy cục bộ (Kokoro-Vietnamese Lite, miễn phí, không cần khoá API). Nếu có khoá riêng, em cũng có thể bật giọng Adam gốc của ElevenLabs (hỗ trợ cả gói Free) hoặc Azure Speech chỉ bằng 1 chạm.",
   },
   {
-    q: "Giọng đọc có mất phí hay cần khoá API không?",
-    a: "Không. EduFlow dùng giọng neural chạy ngay trên thiết bị (Kokoro-Vietnamese Lite, mã nguồn mở) — miễn phí, không cần khoá API và không gửi văn bản bài học ra ngoài. Lần đầu nghe, EduFlow tải khoảng 35 MB một lần rồi lưu lại; máy yếu vẫn có giọng dự phòng.",
+    q: "Tài liệu của em được lưu ở đâu?",
+    a: "Ngay trên máy em (IndexedDB / bộ nhớ cục bộ), đảm bảo riêng tư. Khi bận hoặc mất mạng, EduFlow vẫn đọc bài và phân tích trực tiếp trên thiết bị.",
   },
   {
-    q: "Có app Android không?",
-    a: "Có. Tải HuscStudy.apk ở mục Releases hoặc nút “Tải app Android (APK)” trên trang chủ. App hỗ trợ Android 7.0 trở lên.",
+    q: "Bài giảng có bịa kiến thức ngoài tài liệu không?",
+    a: "Không. Mọi câu giảng đều bám nội dung và trích rõ số trang gốc; những chỗ thầy cô lấy thêm ví dụ đời sống luôn gắn nhãn “Ví dụ minh hoạ”.",
   },
   {
-    q: "Bài giảng có bịa ngoài tài liệu không?",
-    a: "Không. Nội dung bám câu chữ và số trang trong tài liệu; phần thầy cô thêm ví dụ luôn ghi rõ “Ví dụ minh hoạ”.",
+    q: "Có ứng dụng cho điện thoại Android không?",
+    a: "Có. Em tải tệp APK chính thức từ mục Releases trên trang chủ để học mượt trên điện thoại Android 7.0 trở lên.",
   },
 ];
 
 export function FaqSection() {
   return (
-    <section id="faq" className="scroll-mt-24 py-14 sm:py-20">
-      <div className="mx-auto grid max-w-6xl gap-8 px-4 sm:px-6 lg:grid-cols-[0.8fr_1.2fr] lg:gap-14 lg:px-8">
-        <div>
+    <section id="faq" className="scroll-mt-24 py-16 sm:py-22">
+      <div className="mx-auto grid max-w-6xl gap-9 px-4 sm:px-6 lg:grid-cols-[0.82fr_1.18fr] lg:gap-14 lg:px-8">
+        <Reveal>
           <span className="section-eyebrow">Câu hỏi thường gặp</span>
-          <h2 className="mt-4 font-serif text-[2rem] font-semibold leading-[1.12] tracking-[-0.025em] text-ink sm:text-[2.55rem]">
-            Em còn thắc mắc <span className="italic text-brand">điều gì?</span>
+          <h2 className="mt-4 font-serif text-[2.05rem] font-semibold leading-[1.12] tracking-[-0.025em] text-ink sm:text-[2.55rem]">
+            Mọi điều em cần biết <span className="italic text-brand">trước khi vào lớp.</span>
           </h2>
           <p className="mt-3 max-w-md text-base leading-relaxed text-ink-2">
-            Vài điều nên biết trước khi bắt đầu. Còn câu khác, em cứ hỏi thầy cô ngay trong lớp học.
+            Ngắn gọn, minh bạch và sẵn sàng học ngay. Trong lúc học, em vẫn có thể hỏi trực tiếp
+            thầy cô ở từng bài giảng.
           </p>
-          <div className="mt-6 inline-flex items-center gap-3 rounded-2xl border border-white/70 bg-white/55 px-4 py-3 dark:border-white/10 dark:bg-white/[0.05]">
-            <span className="flex size-10 items-center justify-center rounded-full bg-brand-soft text-brand">
+          <SpotlightCard className="mt-6 inline-flex items-center gap-3.5 rounded-2xl p-4">
+            <span className="tile-vibrant tile-teal flex size-10 shrink-0 items-center justify-center rounded-xl">
               <ShieldCheck className="size-5" aria-hidden />
             </span>
             <div className="text-sm">
-              <p className="font-semibold text-ink">Không tài khoản, không mật khẩu</p>
-              <p className="text-xs text-muted">Miễn phí · Không giới hạn lượt tải.</p>
+              <p className="font-semibold text-ink">Không tài khoản · Không thu phí</p>
+              <p className="mt-0.5 text-xs text-muted">
+                Nhận tệp PDF, DOCX, PPTX, TXT tới 20 MB (150 trang).
+              </p>
             </div>
-          </div>
-        </div>
+          </SpotlightCard>
+        </Reveal>
 
-        <div>
-          <div className="space-y-3">
-            {FAQS.map((item) => (
-              <details key={item.q} className="glass-card group rounded-2xl px-5 py-4 sm:px-6">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-left text-[0.97rem] font-semibold leading-snug text-ink [&::-webkit-details-marker]:hidden">
+        <div className="space-y-3">
+          {FAQS.map((item, idx) => (
+            <Reveal key={item.q} delay={idx * 65} variant="up">
+              <details className="glass-card group rounded-2xl px-5 py-4 transition hover:border-brand/30 sm:px-6">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-left text-[0.98rem] font-semibold leading-snug text-ink [&::-webkit-details-marker]:hidden">
                   {item.q}
                   <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-surface-2 text-ink-2 transition duration-300 group-open:rotate-45 group-open:bg-primary group-open:text-primary-ink">
                     <Plus className="size-4" aria-hidden />
                   </span>
                 </summary>
-                <p className="mt-3 pr-2 text-sm leading-relaxed text-ink-2 sm:pr-8">{item.a}</p>
+                <p className="anim-fade-in mt-3 pr-2 text-sm leading-relaxed text-ink-2 sm:pr-8">
+                  {item.a}
+                </p>
               </details>
-            ))}
-          </div>
-          <p className="mt-4 px-1 text-xs leading-relaxed text-muted">
-            Nhận PDF có lớp chữ, DOCX, PPTX và TXT — tối đa 20 MB, PDF tối đa 150 trang.
-          </p>
+            </Reveal>
+          ))}
         </div>
       </div>
     </section>
@@ -225,49 +234,54 @@ export function FaqSection() {
 
 export function FinalCta() {
   return (
-    <section className="pb-14 pt-2 sm:pb-20">
+    <section className="pb-16 pt-2 sm:pb-22">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <div className="cta-vibrant rounded-[32px] px-6 py-10 sm:px-10 sm:py-12 lg:px-14">
-          <div className="relative z-10 max-w-xl">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-white backdrop-blur">
-              <Sparkles className="size-3.5" aria-hidden />
-              Bắt đầu miễn phí
-            </span>
-            <h2 className="mt-4 font-serif text-[2rem] font-semibold leading-[1.12] tracking-[-0.02em] text-white sm:text-[2.5rem]">
-              Biến tài liệu tiếp theo thành{" "}
-              <span className="italic text-[#ffe1a6]">lộ trình của em.</span>
-            </h2>
-            <p className="mt-3 max-w-lg text-[0.98rem] leading-relaxed text-[#eef6ff]">
-              Khảo sát 30 giây để bắt đầu — không cần đăng nhập. Tặng sẵn 2 tài liệu mẫu để học thử
-              ngay.
-            </p>
-            <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
-              <Link
-                href="/bat-dau"
-                className="inline-flex h-13 items-center justify-center gap-2 rounded-2xl bg-white px-6 text-base font-bold text-[#0a4a9e] shadow-[0_18px_34px_-18px_rgba(0,0,0,0.55)] transition hover:bg-[#f1f7ff] active:scale-[0.98]"
-              >
-                Bắt đầu khảo sát 30 giây
-                <ArrowRight className="size-5" aria-hidden />
-              </Link>
-              <span className="inline-flex items-center gap-1.5 text-sm text-[#e7f2ff]">
-                Đã có hồ sơ?
-                <Link
-                  href="/thu-vien"
-                  className="font-semibold text-white underline decoration-white/40 underline-offset-4 transition hover:decoration-white"
-                >
-                  Vào lớp học
-                </Link>
+        <Reveal variant="scale">
+          <div className="cta-vibrant rounded-[32px] px-6 py-11 sm:px-11 sm:py-13 lg:px-14">
+            <div className="relative z-10 max-w-xl">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-3.5 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-white backdrop-blur">
+                <Sparkles className="size-3.5" aria-hidden />
+                Sẵn sàng học thông minh hơn
               </span>
+              <h2 className="mt-4 font-serif text-[2.05rem] font-semibold leading-[1.12] tracking-[-0.02em] text-white sm:text-[2.6rem]">
+                Biến tài liệu tiếp theo thành{" "}
+                <span className="italic text-[#ffe1a6]">lộ trình của riêng em.</span>
+              </h2>
+              <p className="mt-3.5 max-w-lg text-[0.98rem] leading-relaxed text-[#eef6ff]">
+                Chỉ mất 30 giây chọn lớp học và mục tiêu mỗi ngày — không đăng nhập, có sẵn giọng
+                đọc Adam trầm ấm cùng 2 tài liệu mẫu để bắt đầu ngay.
+              </p>
+              <div className="mt-7 flex flex-col gap-3.5 sm:flex-row sm:items-center">
+                <Link
+                  href="/bat-dau"
+                  className="group inline-flex h-13 items-center justify-center gap-2 rounded-2xl bg-white px-6.5 text-base font-bold text-[#0a4a9e] shadow-[0_18px_36px_-16px_rgba(0,0,0,0.55)] transition hover:-translate-y-0.5 hover:bg-[#f4f9ff] active:scale-[0.98]"
+                >
+                  Bắt đầu khảo sát 30 giây
+                  <ArrowRight
+                    className="size-5 transition-transform duration-300 group-hover:translate-x-1"
+                    aria-hidden
+                  />
+                </Link>
+                <span className="inline-flex items-center gap-1.5 text-sm text-[#e7f2ff]">
+                  Đã có hồ sơ?
+                  <Link
+                    href="/thu-vien"
+                    className="font-semibold text-white underline decoration-white/45 underline-offset-4 transition hover:decoration-white"
+                  >
+                    Vào thư viện ngay
+                  </Link>
+                </span>
+              </div>
             </div>
-          </div>
 
-          <Teacher
-            decorative
-            speaking={false}
-            gesture="wave"
-            className="pointer-events-none absolute -bottom-2 right-6 z-10 hidden h-[92%] w-auto drop-shadow-[0_20px_26px_rgba(0,20,60,0.35)] lg:block"
-          />
-        </div>
+            <Teacher
+              decorative
+              speaking={false}
+              gesture="wave"
+              className="pointer-events-none absolute -bottom-2 right-6 z-10 hidden h-[92%] w-auto drop-shadow-[0_22px_28px_rgba(0,20,60,0.38)] lg:block"
+            />
+          </div>
+        </Reveal>
       </div>
     </section>
   );
@@ -275,27 +289,30 @@ export function FinalCta() {
 
 /* ──────────────────────────── Chân trang ──────────────────────────── */
 
-const FOOTER_COLS: { title: string; links: { label: string; href: string; icon?: typeof Smartphone }[] }[] = [
+const FOOTER_COLS: {
+  title: string;
+  links: { label: string; href: string; icon?: typeof Smartphone }[];
+}[] = [
   {
-    title: "Học tập",
+    title: "Không gian học",
     links: [
       { label: "Thư viện tài liệu", href: "/thu-vien" },
       { label: "Ôn tập hôm nay", href: "/on-tap" },
       { label: "Tiến độ học tập", href: "/tien-do" },
-      { label: "Cài đặt & hồ sơ", href: "/cai-dat" },
+      { label: "Cài đặt & giọng đọc", href: "/cai-dat" },
     ],
   },
   {
     title: "Khám phá",
     links: [
       { label: "Cách hoạt động", href: "/#cach-hoat-dong" },
-      { label: "Xem giảng thử", href: "/#xem-thu" },
-      { label: "Tính năng", href: "/#tinh-nang" },
+      { label: "Nghe giảng thử", href: "/#xem-thu" },
+      { label: "Hệ tính năng Bento", href: "/#tinh-nang" },
       { label: "Câu hỏi thường gặp", href: "/#faq" },
     ],
   },
   {
-    title: "Tải về & mã nguồn",
+    title: "Ứng dụng & Mã nguồn",
     links: [
       { label: "Tải app Android (APK)", href: APK_URL, icon: Smartphone },
       { label: "Mã nguồn GitHub", href: REPO_URL, icon: Github },
@@ -305,20 +322,20 @@ const FOOTER_COLS: { title: string; links: { label: string; href: string; icon?:
 
 export function LandingFooter() {
   return (
-    <footer className="glass-surface border-t border-white/50 dark:border-white/10">
+    <footer className="glass-surface border-t border-line">
       <div className="mx-auto max-w-6xl px-4 py-11 sm:px-6 lg:px-8">
         <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1.1fr]">
           <div>
             <Logo />
             <p className="mt-4 max-w-xs text-sm leading-relaxed text-ink-2">
-              Biến tài liệu dài thành lộ trình ngắn — có thầy cô đồng hành, kèm kiểm tra và lịch
-              ôn đúng lúc.
+              Biến tài liệu dài thành lộ trình học tập sống động — có thầy cô giảng bằng giọng tự
+              nhiên, kèm bảng phấn và lịch ôn ngắt quãng.
             </p>
             <div className="mt-4 flex flex-wrap gap-1.5">
               {["PDF", "DOCX", "PPTX", "TXT"].map((f) => (
                 <span
                   key={f}
-                  className="rounded-md bg-surface-2 px-2 py-1 text-[11px] font-bold tracking-wide text-ink-2"
+                  className="rounded-md border border-line bg-surface-2 px-2 py-1 text-[11px] font-bold tracking-wide text-ink-2"
                 >
                   {f}
                 </span>
@@ -327,7 +344,9 @@ export function LandingFooter() {
           </div>
           {FOOTER_COLS.map((col) => (
             <div key={col.title}>
-              <h3 className="text-xs font-bold uppercase tracking-[0.16em] text-muted">{col.title}</h3>
+              <h3 className="text-xs font-bold uppercase tracking-[0.16em] text-muted">
+                {col.title}
+              </h3>
               <ul className="mt-4 space-y-2.5">
                 {col.links.map((link) => {
                   const Icon = link.icon;
@@ -360,10 +379,10 @@ export function LandingFooter() {
         </div>
 
         <div className="mt-9 flex flex-col justify-between gap-3 border-t border-line pt-6 text-xs text-muted sm:flex-row sm:items-center">
-          <p>© 2026 EduFlow • Học hiểu, không học vẹt.</p>
+          <p>© 2027 EduFlow • Học hiểu cốt lõi, nhớ bền dài lâu.</p>
           <p className="inline-flex items-center gap-1.5">
-            <ShieldCheck className="size-3.5" aria-hidden />
-            Dữ liệu lưu trên máy của em • Không cần tài khoản
+            <ShieldCheck className="size-3.5 text-brand" aria-hidden />
+            Dữ liệu lưu riêng tư trên máy • Không cần tài khoản
           </p>
         </div>
       </div>

@@ -22,6 +22,7 @@ import {
   X,
 } from "lucide-react";
 import { Modal } from "@/components/modal";
+import { AnimatedNumber, SpotlightCard } from "@/components/motion";
 import { teacherRole, useTeacherVariant } from "@/components/teacher";
 import { useToast } from "@/components/toast";
 import { apiGet, apiSend, errorMessage, openUploadDialog, requestDueRefresh } from "@/lib/client";
@@ -307,59 +308,70 @@ export function LibraryView({
         </div>
       ) : null}
 
-      {/* Tiêu đề + tổng quan */}
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand">
-            {getGreeting()}, {userName}
-          </p>
-          <h1 className="mt-1.5 font-serif text-[1.9rem] font-semibold leading-tight tracking-[-0.02em] text-ink sm:text-[2.25rem]">
-            Thư viện của em
-          </h1>
-          <p className="mt-2 max-w-2xl text-[0.95rem] leading-relaxed text-ink-2">
-            Mỗi tài liệu là một khóa học nhỏ: {teacher.roleLower} soạn bài giảng 5 bước, câu hỏi
-            kiểm tra và lịch ôn tập riêng cho từng phần.
-          </p>
+      {/* Tiêu đề Bento Hero của Thư viện */}
+      <SpotlightCard className="relative overflow-hidden rounded-[28px] p-5 sm:p-7">
+        <div className="bg-grid-pattern pointer-events-none absolute inset-0 opacity-75" aria-hidden />
+        <div className="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <div className="inline-flex items-center gap-2 rounded-full border border-brand/20 bg-brand-soft/80 px-3 py-1 text-xs font-semibold text-brand">
+              <span className="live-dot" aria-hidden />
+              <span>
+                {getGreeting()}, {userName}
+              </span>
+            </div>
+            <h1 className="mt-3 font-serif text-[1.95rem] font-semibold leading-tight tracking-[-0.02em] text-ink sm:text-[2.35rem]">
+              Thư viện học tập của em
+            </h1>
+            <p className="mt-2 max-w-2xl text-[0.95rem] leading-relaxed text-ink-2">
+              Mỗi tài liệu là một khóa học tương tác: {teacher.roleLower} soạn bài giảng 5 bước với
+              giọng đọc tự nhiên, câu hỏi kiểm tra và lịch ôn tập riêng cho từng phần.
+            </p>
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => openUploadDialog()}
+              className="btn-vibrant group inline-flex h-11 items-center gap-2 rounded-xl px-5 text-sm font-semibold active:scale-[0.98]"
+            >
+              <Plus
+                className="relative z-10 size-[18px] transition-transform duration-300 group-hover:rotate-90"
+                aria-hidden
+              />
+              <span className="relative z-10">Tải tài liệu lên</span>
+            </button>
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => openUploadDialog()}
-            className="inline-flex h-11 items-center gap-2 rounded-xl bg-primary px-4.5 text-sm font-semibold text-primary-ink shadow-[0_10px_22px_-12px_rgba(11,105,199,0.55)] transition hover:bg-primary-hover active:scale-[0.99]"
-          >
-            <Plus className="size-[18px]" aria-hidden />
-            Tải tài liệu lên
-          </button>
-        </div>
-      </div>
+      </SpotlightCard>
 
       {/* Lối tắt ôn tập hôm nay khi có câu đến hạn */}
       {dueReviews > 0 ? (
-        <Link
-          href="/on-tap"
-          className="glass-card glass-tone-cream flex items-center justify-between gap-4 rounded-2xl px-4 py-3.5 sm:px-5"
-        >
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-ink">
-              <RotateCcw className="size-4.5" aria-hidden />
-            </span>
-            <div className="min-w-0">
-              <p className="text-sm font-semibold text-ink">
-                Có {dueReviews} câu hỏi đến hạn ôn tập hôm nay
-              </p>
-              <p className="mt-0.5 truncate text-xs text-ink-2">
-                Dành 2 phút ôn nhanh theo lịch 1 · 3 · 7 ngày để nhớ lâu hơn.
-              </p>
+        <SpotlightCard tone="cream" className="rounded-2xl">
+          <Link
+            href="/on-tap"
+            className="group flex items-center justify-between gap-4 px-4 py-3.5 sm:px-5"
+          >
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="tile-vibrant tile-amber flex size-10 shrink-0 items-center justify-center rounded-xl">
+                <RotateCcw className="size-4.5" aria-hidden />
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-ink">
+                  Có {dueReviews} câu hỏi đến hạn ôn tập hôm nay
+                </p>
+                <p className="mt-0.5 truncate text-xs text-ink-2">
+                  Dành 2 phút ôn nhanh theo lịch 1 · 3 · 7 ngày để ghi nhớ bền vững.
+                </p>
+              </div>
             </div>
-          </div>
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-surface px-3.5 py-2 text-xs font-semibold text-ink shadow-sm">
-            Ôn ngay
-            <ArrowRight className="size-3.5" aria-hidden />
-          </span>
-        </Link>
+            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-surface px-3.5 py-2 text-xs font-semibold text-ink shadow-sm transition group-hover:translate-x-0.5">
+              Ôn ngay
+              <ArrowRight className="size-3.5 text-brand" aria-hidden />
+            </span>
+          </Link>
+        </SpotlightCard>
       ) : null}
 
-      {/* Thẻ số liệu nhanh */}
+      {/* Thẻ số liệu nhanh Bento */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
           {
@@ -367,46 +379,52 @@ export function LibraryView({
             label: "Tài liệu",
             value: counts.all,
             hint: `${counts.ready} đã sẵn sàng`,
-            tone: "bg-brand-soft text-brand",
+            tone: "tile-vibrant tile-sky",
           },
           {
             icon: BookOpen,
             label: "Bài giảng",
             value: totals.lessons,
             hint: `${teacher.role} đã soạn`,
-            tone: "bg-accent-soft text-accent-hover",
+            tone: "tile-vibrant tile-amber",
           },
           {
             icon: CheckCircle2,
             label: "Đã hoàn thành",
             value: totals.done,
             hint: totals.lessons ? `${pct(totals.done, totals.lessons)}% lộ trình` : "Bắt đầu thôi",
-            tone: "bg-success-soft text-success",
+            tone: "tile-vibrant tile-teal",
           },
           {
             icon: Loader2,
             label: "Đang soạn",
             value: counts.processing,
             hint: counts.processing ? `${teacher.role} đang đọc tài liệu` : "Không có tài liệu chờ",
-            tone: "bg-surface-3 text-ink-2",
+            tone: "tile-vibrant tile-violet",
             spin: counts.processing > 0,
           },
-        ].map((stat) => (
-          <div
+        ].map((stat, idx) => (
+          <SpotlightCard
             key={stat.label}
-            className="glass-chip flex items-center gap-3 rounded-2xl border border-line bg-surface/75 px-4 py-3.5"
+            style={{ animationDelay: `${idx * 55}ms` }}
+            className="anim-fade-up flex items-center gap-3.5 rounded-2xl px-4 py-3.5"
           >
-            <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl", stat.tone)}>
+            <span
+              className={cn(
+                "flex size-10 shrink-0 items-center justify-center rounded-xl",
+                stat.tone,
+              )}
+            >
               <stat.icon className={cn("size-5", stat.spin && "animate-spin")} aria-hidden />
             </span>
             <div className="min-w-0">
               <p className="font-serif text-[1.55rem] font-semibold leading-none text-ink">
-                {stat.value}
+                <AnimatedNumber value={stat.value} />
               </p>
               <p className="mt-1 truncate text-xs font-semibold text-ink-2">{stat.label}</p>
               <p className="truncate text-[11px] text-muted">{stat.hint}</p>
             </div>
-          </div>
+          </SpotlightCard>
         ))}
       </div>
 
@@ -508,21 +526,26 @@ export function LibraryView({
         </div>
       ) : (
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-          {visible.map((doc) => (
-            <DocumentCard
+          {visible.map((doc, idx) => (
+            <div
               key={doc.id}
-              doc={doc}
-              menuOpen={menuId === doc.id}
-              busy={busyId === doc.id}
-              onMenuToggle={() => setMenuId((cur) => (cur === doc.id ? null : doc.id))}
-              onRename={() => {
-                setRenameTarget(doc);
-                setRenameValue(doc.title);
-                setRenameError(null);
-              }}
-              onDelete={() => setDeleteTarget(doc)}
-              onRetry={() => void handleRetry(doc)}
-            />
+              className="anim-fade-up flex"
+              style={{ animationDelay: `${Math.min(idx * 55, 330)}ms` }}
+            >
+              <DocumentCard
+                doc={doc}
+                menuOpen={menuId === doc.id}
+                busy={busyId === doc.id}
+                onMenuToggle={() => setMenuId((cur) => (cur === doc.id ? null : doc.id))}
+                onRename={() => {
+                  setRenameTarget(doc);
+                  setRenameValue(doc.title);
+                  setRenameError(null);
+                }}
+                onDelete={() => setDeleteTarget(doc)}
+                onRetry={() => void handleRetry(doc)}
+              />
+            </div>
           ))}
         </div>
       )}

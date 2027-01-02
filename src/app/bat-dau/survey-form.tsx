@@ -386,17 +386,20 @@ export function SurveyForm() {
             <button
               type="submit"
               disabled={submitting}
-              className="mt-7 inline-flex h-13 w-full items-center justify-center gap-2 rounded-2xl bg-primary px-6 text-base font-semibold text-primary-ink shadow-[0_18px_32px_-18px_rgba(9, 86, 158,0.8)] transition hover:bg-primary-hover active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-70"
+              className="btn-vibrant group mt-7 inline-flex h-13 w-full items-center justify-center gap-2 rounded-2xl px-6 text-base font-semibold active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-70"
             >
               {submitting ? (
                 <>
-                  <Loader2 className="size-5 animate-spin" aria-hidden />
-                  Thầy đang chuẩn bị lớp học…
+                  <Loader2 className="relative z-10 size-5 animate-spin" aria-hidden />
+                  <span className="relative z-10">Thầy đang chuẩn bị lớp học…</span>
                 </>
               ) : (
                 <>
-                  Vào lớp học cùng thầy
-                  <ArrowRight className="size-5" aria-hidden />
+                  <span className="relative z-10">Vào lớp học cùng thầy</span>
+                  <ArrowRight
+                    className="relative z-10 size-5 transition-transform duration-300 group-hover:translate-x-1"
+                    aria-hidden
+                  />
                 </>
               )}
             </button>

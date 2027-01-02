@@ -14,6 +14,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { DocCover } from "@/components/doc-cover";
+import { SpotlightCard } from "@/components/motion";
 import { docHref, lessonHref } from "@/lib/paths";
 import type { DocumentSummaryDTO } from "@/lib/types";
 import { cn, formatMinutes, formatRelativeDate, pct } from "@/lib/utils";
@@ -40,15 +41,24 @@ export function DocumentCard({
   const allDone = doc.status === "ready" && doc.lessonCount > 0 && doc.completedCount >= doc.lessonCount;
 
   return (
-    <article
+    <SpotlightCard
+      as="article"
       className={cn(
-        "glass-card group relative flex flex-col overflow-hidden rounded-[26px] transition-all duration-300 hover:-translate-y-0.5",
+        "group relative flex w-full flex-col overflow-hidden rounded-[26px] transition-all duration-300 hover:-translate-y-1",
         menuOpen && "z-30",
       )}
     >
       {/* Bìa */}
-      <Link href={href} className="relative block focus-visible:outline-offset-4" aria-label={`Mở tài liệu ${doc.title}`}>
-        <DocCover coverIndex={doc.coverIndex} fileType={doc.fileType} className="h-36 w-full" />
+      <Link
+        href={href}
+        className="relative block overflow-hidden focus-visible:outline-offset-4"
+        aria-label={`Mở tài liệu ${doc.title}`}
+      >
+        <DocCover
+          coverIndex={doc.coverIndex}
+          fileType={doc.fileType}
+          className="h-38 w-full transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+        />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-black/35 to-transparent" aria-hidden />
         <span className="absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-black/35 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-sm">
           {doc.status === "ready" ? (
@@ -242,38 +252,44 @@ export function DocumentCard({
               {doc.nextLessonId ? (
                 <Link
                   href={lessonHref(doc.nextLessonId)}
-                  className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-primary px-3.5 text-sm font-semibold text-primary-ink shadow-[0_12px_22px_-14px_rgba(9, 86, 158,0.9)] transition hover:bg-primary-hover"
+                  className="btn-vibrant group/btn inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl px-3.5 text-sm font-semibold active:scale-[0.98]"
                 >
                   {doc.completedCount === 0 ? (
                     <>
-                      <Play className="size-3.5" fill="currentColor" aria-hidden />
-                      Bắt đầu học
+                      <Play className="relative z-10 size-3.5" fill="currentColor" aria-hidden />
+                      <span className="relative z-10">Bắt đầu học</span>
                     </>
                   ) : allDone ? (
                     <>
-                      Học lại
-                      <ArrowRight className="size-4" aria-hidden />
+                      <span className="relative z-10">Học lại</span>
+                      <ArrowRight
+                        className="relative z-10 size-4 transition-transform group-hover/btn:translate-x-0.5"
+                        aria-hidden
+                      />
                     </>
                   ) : (
                     <>
-                      Học tiếp
-                      <ArrowRight className="size-4" aria-hidden />
+                      <span className="relative z-10">Học tiếp</span>
+                      <ArrowRight
+                        className="relative z-10 size-4 transition-transform group-hover/btn:translate-x-0.5"
+                        aria-hidden
+                      />
                     </>
                   )}
                 </Link>
               ) : (
                 <Link
                   href={href}
-                  className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-primary px-3.5 text-sm font-semibold text-primary-ink transition hover:bg-primary-hover"
+                  className="btn-vibrant inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl px-3.5 text-sm font-semibold"
                 >
-                  Xem tài liệu
-                  <ArrowRight className="size-4" aria-hidden />
+                  <span className="relative z-10">Xem tài liệu</span>
+                  <ArrowRight className="relative z-10 size-4" aria-hidden />
                 </Link>
               )}
             </div>
           </div>
         )}
       </div>
-    </article>
+    </SpotlightCard>
   );
 }
