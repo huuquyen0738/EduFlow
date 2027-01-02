@@ -546,7 +546,7 @@ export function TeacherDemo() {
           </div>
 
           {/* Phụ đề chạy chữ */}
-          <div className="relative z-30 mt-3 border-t border-white/10 bg-[#082a46]/92 px-4 py-3 backdrop-blur sm:px-5">
+          <div className="relative z-30 mt-3 border-t border-white/10 bg-[#082420]/94 px-4 py-3 backdrop-blur sm:px-5">
             <div className="flex items-start gap-2.5">
               <span className="mt-0.5 shrink-0 rounded-md bg-chalk-accent/15 px-1.5 py-0.5 font-hand text-[15px] leading-none text-chalk-accent">
                 {line.phase}
@@ -573,7 +573,7 @@ export function TeacherDemo() {
             <button
               type="button"
               onClick={togglePlay}
-              className="inline-flex size-12 items-center justify-center rounded-full bg-primary text-primary-ink shadow-[0_12px_24px_-12px_rgba(9, 86, 158,0.9)] transition hover:bg-primary-hover active:scale-95"
+              className="btn-vibrant inline-flex size-12 items-center justify-center rounded-full active:scale-95"
               aria-label={playing ? "Tạm dừng" : progress > 0 && !ended ? "Phát lại câu này" : `Cho ${teacher.roleLower} giảng thử`}
             >
               {playing ? (

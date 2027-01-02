@@ -1439,7 +1439,7 @@ export function Classroom({
                 />
                 {/* Mobile: bảng phấn trọn chiều ngang, thầy/cô đứng cạnh phụ đề */}
                 <div className="relative z-10 mt-2.5 flex items-end gap-2 sm:hidden">
-                  <div className="min-w-0 flex-1 rounded-2xl border border-chalk/15 bg-[#03182b]/85 px-3 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
+                  <div className="min-w-0 flex-1 rounded-2xl border border-chalk/15 bg-[#07221e]/90 px-3 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <span className="rounded-md bg-chalk-accent/15 px-2 py-1 font-hand text-[14px] leading-none text-chalk-accent">
                         {PHASE_LABELS[currentSentence.phase]}

@@ -453,7 +453,7 @@ export function Blackboard({
         </div>
 
         {caption ? (
-          <div className="relative z-10 mr-[15%] mt-4 hidden rounded-xl border border-chalk/15 bg-[#03182b]/70 px-4 py-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] backdrop-blur-[2px] sm:block">
+          <div className="relative z-10 mr-[15%] mt-4 hidden rounded-xl border border-chalk/15 bg-[#061e1b]/72 px-4 py-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] backdrop-blur-[2px] sm:block">
             {caption}
           </div>
         ) : null}

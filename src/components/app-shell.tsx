@@ -3,22 +3,13 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import {
-  BarChart3,
-  ChevronRight,
-  Library,
-  Menu,
-  Plus,
-  RotateCcw,
-  Settings,
-  X,
-} from "lucide-react";
-import { Logo, LogoMark } from "@/components/logo";
+import { BarChart3, Library, Plus, RotateCcw, Settings } from "lucide-react";
+import { AuroraBackdrop } from "@/components/aurora-backdrop";
+import { Logo } from "@/components/logo";
 import { LiquidDock, type LiquidDockItem } from "@/components/liquid-dock";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { UploadDialog } from "@/components/upload-dialog";
 import { apiGet, onDueRefresh, onOpenUpload } from "@/lib/client";
-import { LEARNER_TYPE_LABELS } from "@/lib/constants";
 import { docHref } from "@/lib/paths";
 import type { TodayReviewsDTO, UserPublic } from "@/lib/types";
 import { cn, initialsOf } from "@/lib/utils";
@@ -35,7 +26,11 @@ const NAV_ITEMS: NavItem[] = [
     href: "/thu-vien",
     label: "Thư viện",
     icon: Library,
-    match: (p) => p.startsWith("/thu-vien") || p.startsWith("/tai-lieu") || p.startsWith("/bai-hoc"),
+    match: (p) =>
+      p.startsWith("/thu-vien") ||
+      p.startsWith("/tai-lieu") ||
+      p.startsWith("/bai-hoc") ||
+      p.startsWith("/kiem-tra"),
   },
   {
     href: "/on-tap",
@@ -57,13 +52,17 @@ const NAV_ITEMS: NavItem[] = [
   },
 ];
 
-function profileSubtitle(user: UserPublic): string {
-  if (user.learnerType === "student") {
-    return user.major ? `Sinh viên ${user.grade} • ${user.major}` : `Sinh viên ${user.grade}`;
-  }
-  return `Học sinh ${user.grade}`;
+function shortFirstName(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  return parts[parts.length - 1] || name;
 }
 
+/**
+ * Khung ứng dụng phong cách Studio nổi trung tâm:
+ * - Thanh điều hướng kính nổi phía trên (tích hợp LiquidDock ở giữa trên desktop)
+ * - Không gian học tập đối xứng toàn cảnh trên nền cực quang AuroraBackdrop
+ * - Thanh LiquidDock nổi dưới đáy trên điện thoại / máy tính bảng.
+ */
 export function AppShell({
   user,
   initialDue,
@@ -78,7 +77,6 @@ export function AppShell({
   const pathname = usePathname() ?? "/";
   const router = useRouter();
   const [due, setDue] = useState(initialDue);
-  const [drawerOpen, setDrawerOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
 
   const refreshDue = useCallback(async () => {
@@ -90,18 +88,10 @@ export function AppShell({
     }
   }, []);
 
-  // Đồng bộ số câu đến hạn khi máy chủ gửi giá trị mới (sau router.refresh).
   const [prevInitialDue, setPrevInitialDue] = useState(initialDue);
   if (prevInitialDue !== initialDue) {
     setPrevInitialDue(initialDue);
     setDue(initialDue);
-  }
-
-  // Đóng ngăn kéo điều hướng mỗi khi đổi trang.
-  const [prevPathname, setPrevPathname] = useState(pathname);
-  if (prevPathname !== pathname) {
-    setPrevPathname(pathname);
-    setDrawerOpen(false);
   }
 
   useEffect(() => {
@@ -115,24 +105,6 @@ export function AppShell({
     };
   }, [refreshDue]);
 
-  useEffect(() => {
-    if (!drawerOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setDrawerOpen(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [drawerOpen]);
-
-  useEffect(() => {
-    if (!drawerOpen) return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = prev;
-    };
-  }, [drawerOpen]);
-
   const handleUploaded = useCallback(
     (docId: string) => {
       setUploadOpen(false);
@@ -142,216 +114,91 @@ export function AppShell({
     [router],
   );
 
-  const navList = (onNavigate?: () => void, variant: "side" | "drawer" = "side") => (
-    <nav className="space-y-1" aria-label="Điều hướng chính">
-      {NAV_ITEMS.map((item) => {
-        const active = item.match(pathname);
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
-            onClick={onNavigate}
-            aria-current={active ? "page" : undefined}
-            className={cn(
-              "group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200",
-              active
-                ? "btn-vibrant font-semibold text-white"
-                : "text-ink-2 hover:translate-x-0.5 hover:bg-surface-2 hover:text-ink",
-            )}
-          >
-            <item.icon
-              className={cn(
-                "relative z-10 size-[18px] shrink-0 transition-transform duration-200 group-hover:scale-105",
-                active ? "" : "text-muted group-hover:text-brand",
-              )}
-              aria-hidden
-            />
-            <span className="relative z-10 flex-1">{item.label}</span>
-            {item.href === "/on-tap" && due > 0 ? (
-              <span
-                className={cn(
-                  "relative z-10 inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold",
-                  active ? "bg-white/22 text-white" : "bg-accent text-accent-ink",
-                )}
-              >
-                {due > 9 ? "9+" : due}
-              </span>
-            ) : null}
-            {variant === "drawer" ? (
-              <ChevronRight className={cn("size-4", active ? "opacity-70" : "text-muted")} aria-hidden />
-            ) : null}
-          </Link>
-        );
-      })}
-    </nav>
-  );
-
   const dockItems: LiquidDockItem[] = NAV_ITEMS.map((item) => {
-    const badge =
-      item.href === "/on-tap" && due > 0 ? (due > 9 ? "9+" : due) : null;
+    const badge = item.href === "/on-tap" && due > 0 ? (due > 9 ? "9+" : due) : null;
     return {
       id: item.href,
       href: item.href,
       label: item.label,
       ariaLabel:
-        item.href === "/on-tap" && due > 0
-          ? `${item.label}, ${due} câu cần ôn`
-          : item.label,
+        item.href === "/on-tap" && due > 0 ? `${item.label}, ${due} câu cần ôn` : item.label,
       icon: item.icon,
       badge,
     };
   });
+
   const activeDockIndex = Math.max(
     0,
     NAV_ITEMS.findIndex((item) => item.match(pathname)),
   );
 
   return (
-    <div className="paper-texture min-h-dvh">
-      {/* ───────── Sidebar (desktop) ───────── */}
-      <aside className="glass-surface fixed inset-y-0 left-0 z-40 hidden w-[240px] flex-col border-r border-line px-3.5 pb-5 pt-5 lg:flex">
-        <div className="flex items-center justify-between gap-2 px-1">
+    <div className="paper-texture relative min-h-dvh">
+      <AuroraBackdrop variant="app" />
+
+      {/* ───────── Thanh Studio điều hướng nổi trên đỉnh ───────── */}
+      <header className="sticky top-0 z-40 px-3 pt-3 sm:px-5">
+        <div className="glass-surface relative mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 rounded-full border border-line/85 px-3.5 shadow-[0_18px_40px_-20px_rgba(38,24,108,0.24)] sm:px-5">
           <Logo href="/thu-vien" />
-          <ThemeToggle className="size-9" />
-        </div>
 
-        <button
-          type="button"
-          onClick={() => setUploadOpen(true)}
-          className="btn-vibrant mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold active:scale-[0.98]"
-        >
-          <Plus className="relative z-10 size-[18px]" aria-hidden />
-          <span className="relative z-10">Tải tài liệu lên</span>
-        </button>
+          {/* LiquidDock trượt giữa 4 không gian học trên Desktop */}
+          <div className="absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 lg:block">
+            <LiquidDock
+              items={dockItems}
+              activeIndex={activeDockIndex}
+              variant="bar"
+              ariaLabel="Điều hướng chính"
+            />
+          </div>
 
-        <div className="mt-7 px-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">
-          Học tập
-        </div>
-        <div className="mt-2">{navList()}</div>
-
-        <div className="mt-auto">
-          <Link
-            href="/cai-dat"
-            className={cn(
-              "flex items-center gap-3 rounded-2xl border px-3 py-2.5 transition",
-              pathname.startsWith("/cai-dat")
-                ? "border-brand/35 bg-brand-soft"
-                : "border-line bg-surface hover:border-line-strong hover:bg-surface-2",
-            )}
-          >
-            <span className="relative flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-soft font-serif text-sm font-bold text-accent-ink">
-              {initialsOf(user.name)}
-              <span
-                className="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full border-2 border-surface bg-success"
-                aria-hidden
-              />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-semibold text-ink">{user.name}</span>
-              <span className="mt-0.5 block truncate text-[11px] text-muted">{profileSubtitle(user)}</span>
-            </span>
-            <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden />
-          </Link>
-        </div>
-      </aside>
-
-      {/* ───────── Topbar (mobile) ───────── */}
-      <header className="glass-surface sticky top-0 z-40 border-b border-line lg:hidden">
-        <div className="flex h-15 items-center justify-between gap-2 px-4">
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setDrawerOpen(true)}
-              className="inline-flex size-10 items-center justify-center rounded-full text-ink-2 transition hover:bg-surface-2 hover:text-ink"
-              aria-label="Mở menu"
-            >
-              <Menu className="size-5" aria-hidden />
-            </button>
-            <Logo href="/thu-vien" />
-          </div>
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
               onClick={() => setUploadOpen(true)}
-              className="inline-flex size-10 items-center justify-center rounded-full bg-primary text-primary-ink transition hover:bg-primary-hover"
-              aria-label="Tải tài liệu lên"
+              className="btn-vibrant group inline-flex h-10 items-center justify-center gap-1.5 rounded-full px-3.5 text-xs font-semibold active:scale-[0.97] sm:px-4 sm:text-sm"
             >
-              <Plus className="size-5" aria-hidden />
+              <Plus
+                className="relative z-10 size-4 transition-transform duration-300 group-hover:rotate-90"
+                aria-hidden
+              />
+              <span className="relative z-10 hidden sm:inline">Tải tài liệu</span>
             </button>
-            <ThemeToggle className="size-10" />
+
+            <ThemeToggle className="size-9 sm:size-10" />
+
+            <Link
+              href="/cai-dat"
+              aria-label={`Hồ sơ của ${user.name}`}
+              className={cn(
+                "flex items-center gap-2 rounded-full border py-1 pl-1 pr-1 transition sm:pr-3",
+                pathname.startsWith("/cai-dat")
+                  ? "border-brand/45 bg-brand-soft"
+                  : "border-line bg-surface/85 hover:border-brand/35 hover:bg-surface",
+              )}
+            >
+              <span className="relative flex size-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-[#0d9488] font-serif text-xs font-bold text-white shadow-sm">
+                {initialsOf(user.name)}
+                <span
+                  className="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full border-2 border-surface bg-success"
+                  aria-hidden
+                />
+              </span>
+              <span className="hidden max-w-[96px] truncate text-xs font-semibold text-ink sm:inline">
+                {shortFirstName(user.name)}
+              </span>
+            </Link>
           </div>
         </div>
       </header>
 
-      {/* ───────── Drawer (mobile) ───────── */}
-      {drawerOpen ? (
-        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu điều hướng">
-          <button
-            type="button"
-            className="anim-fade-in absolute inset-0 bg-black/45 backdrop-blur-[2px]"
-            onClick={() => setDrawerOpen(false)}
-            aria-label="Đóng menu"
-          />
-          <div className="glass-surface anim-fade-in absolute inset-y-0 left-0 flex w-[290px] max-w-[86vw] flex-col rounded-r-[28px] border-r border-line px-4 pb-5 pt-4 shadow-2xl">
-            <div className="flex items-center justify-between px-1">
-              <Logo href="/thu-vien" />
-              <button
-                type="button"
-                onClick={() => setDrawerOpen(false)}
-                className="inline-flex size-9 items-center justify-center rounded-full text-ink-2 transition hover:bg-surface-2"
-                aria-label="Đóng menu"
-              >
-                <X className="size-5" aria-hidden />
-              </button>
-            </div>
-
-            <Link
-              href="/cai-dat"
-              className="mt-5 flex items-center gap-3 rounded-2xl border border-line bg-surface-2 px-3 py-3"
-            >
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent-soft font-serif text-sm font-bold text-accent-ink">
-                {initialsOf(user.name)}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-semibold text-ink">{user.name}</span>
-                <span className="mt-0.5 block truncate text-xs text-muted">{profileSubtitle(user)}</span>
-              </span>
-            </Link>
-
-            <div className="mt-5">{navList(() => setDrawerOpen(false), "drawer")}</div>
-
-            <button
-              type="button"
-              onClick={() => {
-                setDrawerOpen(false);
-                setUploadOpen(true);
-              }}
-              className="mt-5 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-ink transition hover:bg-primary-hover"
-            >
-              <Plus className="size-[18px]" aria-hidden />
-              Tải tài liệu lên
-            </button>
-
-            <div className="mt-auto flex items-center gap-2 rounded-2xl bg-surface-2 px-3 py-2.5 text-xs text-muted">
-              <LogoMark className="size-6" />
-              <span>
-                {LEARNER_TYPE_LABELS[user.learnerType]} • {profileSubtitle(user)}
-              </span>
-            </div>
-          </div>
+      {/* ───────── Không gian nội dung đối xứng toàn cảnh ───────── */}
+      <main className="mx-auto w-full max-w-6xl px-4 pb-32 pt-6 sm:px-6 lg:px-8 lg:pb-14 lg:pt-8">
+        <div key={pathname} className="anim-page">
+          {children}
         </div>
-      ) : null}
+      </main>
 
-      {/* ───────── Nội dung chính ───────── */}
-      <div className="lg:pl-[240px]">
-        <main className="mx-auto w-full max-w-[1220px] px-4 pb-32 pt-5 sm:px-6 lg:px-8 lg:pb-12 lg:pt-8">
-          <div key={pathname} className="anim-page">
-            {children}
-          </div>
-        </main>
-      </div>
-
-      {/* ───────── Bottom dock (mobile) — thanh kính lỏng có thấu kính trượt ───────── */}
+      {/* ───────── Bottom dock (mobile / tablet) ───────── */}
       <div className="fixed inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 flex justify-center px-3 lg:hidden">
         <div className="w-full max-w-[440px]">
           <LiquidDock

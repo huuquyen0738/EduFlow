@@ -30,9 +30,9 @@ const SAMPLES = [
       "So sánh tế bào nhân sơ và tế bào nhân thực",
       "Màng sinh chất và các hình thức vận chuyển qua màng",
     ],
-    band: "bg-gradient-to-br from-[#0b3f6b] via-[#0e5a94] to-[#2b8fd0] text-[#f6fbff]",
-    chip: "text-[#ffe3b0] border-white/20 bg-white/10",
-    hand: "text-[#f8cc70]",
+    band: "bg-gradient-to-br from-[#231566] via-[#4a32c9] to-[#7c5cff] text-[#f7f5ff]",
+    chip: "text-[#ffe6b3] border-white/20 bg-white/12",
+    hand: "text-[#fbd37a]",
     icon: Dna,
     dot: "bg-brand-soft text-brand",
   },
@@ -46,11 +46,11 @@ const SAMPLES = [
       "Phương trình chuyển động và đồ thị toạ độ – thời gian",
       "Các dạng bài tập: tính vận tốc, tìm chỗ gặp nhau, đọc đồ thị",
     ],
-    band: "bg-gradient-to-br from-[#713815] via-[#a86222] to-[#dda03c] text-[#fffaf0]",
-    chip: "text-[#fff0d4] border-white/25 bg-white/12",
-    hand: "text-[#ffe0a8]",
+    band: "bg-gradient-to-br from-[#0b3d38] via-[#0e6b60] to-[#14b8a6] text-[#f2fffc]",
+    chip: "text-[#d5fff3] border-white/25 bg-white/12",
+    hand: "text-[#99f6e4]",
     icon: Gauge,
-    dot: "bg-accent-soft text-accent-hover",
+    dot: "bg-success-soft text-success",
   },
 ] as const;
 
@@ -58,31 +58,31 @@ export function SampleLibrarySection() {
   return (
     <section
       id="thu-vien-mau"
-      className="relative scroll-mt-24 border-y border-line/80 bg-surface/45 py-16 backdrop-blur-[2px] sm:py-22"
+      className="relative scroll-mt-24 border-y border-line/80 bg-surface/40 py-16 backdrop-blur-[2px] sm:py-24"
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <Reveal className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
           <div className="max-w-2xl">
-            <span className="section-eyebrow">Thư viện mẫu</span>
-            <h2 className="mt-4 font-serif text-[2.05rem] font-semibold leading-[1.12] tracking-[-0.025em] text-ink sm:text-[2.6rem]">
-              Học thử ngay với hai khóa{" "}
-              <span className="italic text-brand">biên soạn sẵn.</span>
+            <span className="section-eyebrow">Học phần mẫu</span>
+            <h2 className="mt-4 font-serif text-[2.1rem] font-semibold leading-[1.12] tracking-[-0.025em] text-ink sm:text-[2.65rem]">
+              Vào học thử ngay với hai khóa{" "}
+              <span className="italic hero-gradient-text">biên soạn sẵn.</span>
             </h2>
             <p className="mt-3 text-base leading-relaxed text-ink-2">
-              Tặng kèm ngay sau khảo sát 30 giây — nghe giọng giảng mẫu và làm bài kiểm tra trước
-              khi tải tài liệu riêng của bạn.
+              Tặng kèm tự động sau khảo sát 30 giây — trải nghiệm trọn vẹn bảng phấn, giọng đọc Adam
+              và bài kiểm tra trước khi tải tài liệu riêng.
             </p>
           </div>
           <Link
             href="/thu-vien"
-            className="inline-flex w-fit items-center gap-1.5 rounded-full border border-line bg-surface px-4.5 py-2.5 text-sm font-semibold text-ink-2 shadow-sm transition hover:-translate-y-0.5 hover:border-brand/40 hover:text-brand"
+            className="inline-flex w-fit items-center gap-1.5 rounded-full border border-line bg-surface px-5 py-2.5 text-sm font-semibold text-ink-2 shadow-sm transition hover:-translate-y-0.5 hover:border-brand/45 hover:text-brand"
           >
-            Mở thư viện
+            Khám phá thư viện
             <ArrowUpRight className="size-4" aria-hidden />
           </Link>
         </Reveal>
 
-        <div className="mt-9 grid gap-6 md:grid-cols-2">
+        <div className="mt-10 grid gap-6 md:grid-cols-2">
           {SAMPLES.map((sample, idx) => (
             <Reveal key={sample.title} delay={idx * 110} variant="up" className="flex">
               <SpotlightCard className="group flex w-full flex-col overflow-hidden rounded-[28px] transition-transform duration-300 hover:-translate-y-1.5">
@@ -91,7 +91,7 @@ export function SampleLibrarySection() {
                     className={`relative min-h-[196px] overflow-hidden p-5 sm:min-h-[212px] sm:p-6 ${sample.band}`}
                   >
                     <sample.icon
-                      className="pointer-events-none absolute -bottom-6 -right-4 size-38 text-white/12 transition-transform duration-500 group-hover:scale-110 group-hover:-rotate-6"
+                      className="pointer-events-none absolute -bottom-6 -right-4 size-38 text-white/14 transition-transform duration-500 group-hover:scale-110 group-hover:-rotate-6"
                       aria-hidden
                     />
                     <div className="relative flex items-center justify-between gap-2">
@@ -101,7 +101,7 @@ export function SampleLibrarySection() {
                         {sample.subject}
                       </span>
                       <span className="rounded-full bg-black/22 px-2.5 py-1 text-[11px] font-semibold text-white/90 backdrop-blur-sm">
-                        Tài liệu mẫu
+                        Khoá học mẫu
                       </span>
                     </div>
                     <div className="relative mt-6">
@@ -137,10 +137,10 @@ export function SampleLibrarySection() {
                     <div className="mt-5 flex items-center justify-between border-t border-line pt-4">
                       <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted">
                         <Gift className="size-3.5 text-accent-hover" aria-hidden />
-                        Tặng sẵn trong thư viện
+                        Mở sẵn trong thư viện
                       </span>
                       <span className="inline-flex items-center gap-2 text-sm font-semibold text-brand">
-                        Vào học thử
+                        Học thử ngay
                         <span className="flex size-8 items-center justify-center rounded-full bg-primary text-primary-ink shadow-sm transition-transform duration-300 group-hover:translate-x-1">
                           <ArrowRight className="size-4" aria-hidden />
                         </span>
@@ -157,68 +157,60 @@ export function SampleLibrarySection() {
   );
 }
 
-/* ──────────────────────────── Câu hỏi thường gặp ──────────────────────────── */
+/* ──────────────────────────── Câu hỏi thường gặp (Lưới 2 cột đối xứng) ──────────────────────────── */
 
 const FAQS = [
   {
-    q: "Có cần tạo tài khoản hay đăng nhập không?",
-    a: "Không. Hồ sơ học tập lưu ngay trên trình duyệt hoặc thiết bị của em. Em sửa thông tin hoặc xuất tệp sao lưu JSON bất cứ lúc nào trong Cài đặt.",
+    q: "Có cần đăng ký tài khoản hay mật khẩu không?",
+    a: "Không cần. Hồ sơ học tập tạo trong 30 giây và lưu trực tiếp trên thiết bị của bạn. Bạn có thể xuất tệp sao lưu JSON bất kỳ lúc nào.",
   },
   {
-    q: "Giọng đọc trầm ấm kiểu Adam hoạt động như thế nào?",
-    a: "EduFlow tích hợp sẵn chế độ âm sắc Adam trầm ấm ngay trên bộ giọng Neural chạy cục bộ (Kokoro-Vietnamese Lite, miễn phí, không cần khoá API). Nếu có khoá riêng, em cũng có thể bật giọng Adam gốc của ElevenLabs (hỗ trợ cả gói Free) hoặc Azure Speech chỉ bằng 1 chạm.",
+    q: "Giọng đọc trầm ấm kiểu Adam có miễn phí không?",
+    a: "Hoàn toàn miễn phí. Chế độ âm sắc Adam trầm ấm chạy ngay trên bộ giọng Neural cục bộ của thiết bị, đồng thời hỗ trợ kết nối giọng Adam gốc trên ElevenLabs Free và Azure.",
   },
   {
-    q: "Tài liệu của em được lưu ở đâu?",
-    a: "Ngay trên máy em (IndexedDB / bộ nhớ cục bộ), đảm bảo riêng tư. Khi bận hoặc mất mạng, EduFlow vẫn đọc bài và phân tích trực tiếp trên thiết bị.",
+    q: "Tài liệu tải lên có đảm bảo riêng tư không?",
+    a: "Có. Tệp tài liệu, ghi chú và tiến độ học tập được giữ ngay trong trình duyệt (IndexedDB) trên máy của bạn, không yêu cầu email hay thông tin cá nhân.",
   },
   {
-    q: "Bài giảng có bịa kiến thức ngoài tài liệu không?",
-    a: "Không. Mọi câu giảng đều bám nội dung và trích rõ số trang gốc; những chỗ thầy cô lấy thêm ví dụ đời sống luôn gắn nhãn “Ví dụ minh hoạ”.",
+    q: "Nội dung giảng có bị suy diễn ngoài sách không?",
+    a: "Không. Từng câu giảng đều đối chiếu và gắn số trang gốc; những ví dụ liên hệ thực tế luôn được tách bạch bằng nhãn “Ví dụ minh hoạ”.",
   },
   {
-    q: "Có ứng dụng cho điện thoại Android không?",
-    a: "Có. Em tải tệp APK chính thức từ mục Releases trên trang chủ để học mượt trên điện thoại Android 7.0 trở lên.",
+    q: "EduFlow nhận những định dạng tệp nào?",
+    a: "Hỗ trợ PDF có lớp chữ, DOCX, PPTX và TXT với dung lượng tối đa 20 MB (lên tới 150 trang mỗi tài liệu).",
+  },
+  {
+    q: "Có thể học trên điện thoại Android không?",
+    a: "Có. Bạn có thể mở trực tiếp trên trình duyệt di động hoặc tải tệp cài đặt Android (APK) chính thức ngay ở đầu và cuối trang chủ.",
   },
 ];
 
 export function FaqSection() {
   return (
-    <section id="faq" className="scroll-mt-24 py-16 sm:py-22">
-      <div className="mx-auto grid max-w-6xl gap-9 px-4 sm:px-6 lg:grid-cols-[0.82fr_1.18fr] lg:gap-14 lg:px-8">
-        <Reveal>
-          <span className="section-eyebrow">Câu hỏi thường gặp</span>
-          <h2 className="mt-4 font-serif text-[2.05rem] font-semibold leading-[1.12] tracking-[-0.025em] text-ink sm:text-[2.55rem]">
-            Mọi điều em cần biết <span className="italic text-brand">trước khi vào lớp.</span>
+    <section id="faq" className="scroll-mt-24 py-16 sm:py-24">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+        <Reveal className="mx-auto max-w-2xl text-center">
+          <span className="section-eyebrow">Giải đáp nhanh</span>
+          <h2 className="mt-4 font-serif text-[2.1rem] font-semibold leading-[1.12] tracking-[-0.025em] text-ink sm:text-[2.6rem]">
+            Câu hỏi <span className="italic hero-gradient-text">thường gặp.</span>
           </h2>
-          <p className="mt-3 max-w-md text-base leading-relaxed text-ink-2">
-            Ngắn gọn, minh bạch và sẵn sàng học ngay. Trong lúc học, em vẫn có thể hỏi trực tiếp
-            thầy cô ở từng bài giảng.
+          <p className="mt-3 text-base leading-relaxed text-ink-2">
+            Minh bạch, riêng tư và sẵn sàng đồng hành cùng bạn trong mọi môn học.
           </p>
-          <SpotlightCard className="mt-6 inline-flex items-center gap-3.5 rounded-2xl p-4">
-            <span className="tile-vibrant tile-teal flex size-10 shrink-0 items-center justify-center rounded-xl">
-              <ShieldCheck className="size-5" aria-hidden />
-            </span>
-            <div className="text-sm">
-              <p className="font-semibold text-ink">Không tài khoản · Không thu phí</p>
-              <p className="mt-0.5 text-xs text-muted">
-                Nhận tệp PDF, DOCX, PPTX, TXT tới 20 MB (150 trang).
-              </p>
-            </div>
-          </SpotlightCard>
         </Reveal>
 
-        <div className="space-y-3">
+        <div className="mt-10 grid gap-3.5 md:grid-cols-2">
           {FAQS.map((item, idx) => (
-            <Reveal key={item.q} delay={idx * 65} variant="up">
-              <details className="glass-card group rounded-2xl px-5 py-4 transition hover:border-brand/30 sm:px-6">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-left text-[0.98rem] font-semibold leading-snug text-ink [&::-webkit-details-marker]:hidden">
+            <Reveal key={item.q} delay={(idx % 2) * 70 + Math.floor(idx / 2) * 50} variant="up">
+              <details className="glass-card group h-full rounded-2xl px-5 py-4 transition hover:border-brand/35 sm:px-6">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-left text-[0.97rem] font-semibold leading-snug text-ink [&::-webkit-details-marker]:hidden">
                   {item.q}
                   <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-surface-2 text-ink-2 transition duration-300 group-open:rotate-45 group-open:bg-primary group-open:text-primary-ink">
                     <Plus className="size-4" aria-hidden />
                   </span>
                 </summary>
-                <p className="anim-fade-in mt-3 pr-2 text-sm leading-relaxed text-ink-2 sm:pr-8">
+                <p className="anim-fade-in mt-3 pr-2 text-sm leading-relaxed text-ink-2">
                   {item.a}
                 </p>
               </details>
@@ -230,45 +222,45 @@ export function FaqSection() {
   );
 }
 
-/* ──────────────────────────── Lời mời cuối trang ──────────────────────────── */
+/* ──────────────────────────── Lời mời cuối trang (Cosmic Portal CTA) ──────────────────────────── */
 
 export function FinalCta() {
   return (
-    <section className="pb-16 pt-2 sm:pb-22">
+    <section className="pb-16 pt-2 sm:pb-24">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <Reveal variant="scale">
-          <div className="cta-vibrant rounded-[32px] px-6 py-11 sm:px-11 sm:py-13 lg:px-14">
+          <div className="cta-vibrant rounded-[34px] px-6 py-11 sm:px-11 sm:py-14 lg:px-15">
             <div className="relative z-10 max-w-xl">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-3.5 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-white backdrop-blur">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-3.5 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-[#99f6e4] backdrop-blur">
                 <Sparkles className="size-3.5" aria-hidden />
-                Sẵn sàng học thông minh hơn
+                Khởi đầu lộ trình mới
               </span>
-              <h2 className="mt-4 font-serif text-[2.05rem] font-semibold leading-[1.12] tracking-[-0.02em] text-white sm:text-[2.6rem]">
+              <h2 className="mt-4 font-serif text-[2.1rem] font-semibold leading-[1.12] tracking-[-0.02em] text-white sm:text-[2.65rem]">
                 Biến tài liệu tiếp theo thành{" "}
-                <span className="italic text-[#ffe1a6]">lộ trình của riêng em.</span>
+                <span className="italic text-[#fbd37a]">bài giảng đáng nhớ nhất.</span>
               </h2>
-              <p className="mt-3.5 max-w-lg text-[0.98rem] leading-relaxed text-[#eef6ff]">
-                Chỉ mất 30 giây chọn lớp học và mục tiêu mỗi ngày — không đăng nhập, có sẵn giọng
-                đọc Adam trầm ấm cùng 2 tài liệu mẫu để bắt đầu ngay.
+              <p className="mt-3.5 max-w-lg text-[0.98rem] leading-relaxed text-[#e9e5ff]">
+                30 giây cá nhân hoá hồ sơ học tập — miễn phí, không cần tài khoản, sẵn sàng giọng
+                đọc Adam trầm ấm cùng 2 khóa học mẫu.
               </p>
               <div className="mt-7 flex flex-col gap-3.5 sm:flex-row sm:items-center">
                 <Link
                   href="/bat-dau"
-                  className="group inline-flex h-13 items-center justify-center gap-2 rounded-2xl bg-white px-6.5 text-base font-bold text-[#0a4a9e] shadow-[0_18px_36px_-16px_rgba(0,0,0,0.55)] transition hover:-translate-y-0.5 hover:bg-[#f4f9ff] active:scale-[0.98]"
+                  className="group inline-flex h-13 items-center justify-center gap-2 rounded-full bg-white px-7 text-base font-bold text-[#2b1c78] shadow-[0_18px_36px_-16px_rgba(0,0,0,0.55)] transition hover:-translate-y-0.5 hover:bg-[#f5f3ff] active:scale-[0.98]"
                 >
-                  Bắt đầu khảo sát 30 giây
+                  Bắt đầu trong 30 giây
                   <ArrowRight
                     className="size-5 transition-transform duration-300 group-hover:translate-x-1"
                     aria-hidden
                   />
                 </Link>
-                <span className="inline-flex items-center gap-1.5 text-sm text-[#e7f2ff]">
-                  Đã có hồ sơ?
+                <span className="inline-flex items-center gap-1.5 text-sm text-[#ddd6fe]">
+                  Đã tạo hồ sơ?
                   <Link
                     href="/thu-vien"
                     className="font-semibold text-white underline decoration-white/45 underline-offset-4 transition hover:decoration-white"
                   >
-                    Vào thư viện ngay
+                    Mở thư viện ngay
                   </Link>
                 </span>
               </div>
@@ -278,7 +270,7 @@ export function FinalCta() {
               decorative
               speaking={false}
               gesture="wave"
-              className="pointer-events-none absolute -bottom-2 right-6 z-10 hidden h-[92%] w-auto drop-shadow-[0_22px_28px_rgba(0,20,60,0.38)] lg:block"
+              className="pointer-events-none absolute -bottom-2 right-6 z-10 hidden h-[92%] w-auto drop-shadow-[0_22px_28px_rgba(12,6,40,0.45)] lg:block"
             />
           </div>
         </Reveal>
@@ -305,9 +297,9 @@ const FOOTER_COLS: {
   {
     title: "Khám phá",
     links: [
-      { label: "Cách hoạt động", href: "/#cach-hoat-dong" },
-      { label: "Nghe giảng thử", href: "/#xem-thu" },
-      { label: "Hệ tính năng Bento", href: "/#tinh-nang" },
+      { label: "Quy trình 3 bước", href: "/#cach-hoat-dong" },
+      { label: "Phòng học trực tiếp", href: "/#xem-thu" },
+      { label: "Tính năng cốt lõi", href: "/#tinh-nang" },
       { label: "Câu hỏi thường gặp", href: "/#faq" },
     ],
   },
@@ -328,8 +320,8 @@ export function LandingFooter() {
           <div>
             <Logo />
             <p className="mt-4 max-w-xs text-sm leading-relaxed text-ink-2">
-              Biến tài liệu dài thành lộ trình học tập sống động — có thầy cô giảng bằng giọng tự
-              nhiên, kèm bảng phấn và lịch ôn ngắt quãng.
+              Không gian học tập AI biến tài liệu dài thành bài giảng sống động với bảng phấn, giọng
+              đọc tự nhiên và lịch ôn ngắt quãng.
             </p>
             <div className="mt-4 flex flex-wrap gap-1.5">
               {["PDF", "DOCX", "PPTX", "TXT"].map((f) => (

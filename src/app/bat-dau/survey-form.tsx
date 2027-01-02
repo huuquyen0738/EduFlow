@@ -16,6 +16,7 @@ import {
   UserRound,
   X,
 } from "lucide-react";
+import { AuroraBackdrop } from "@/components/aurora-backdrop";
 import { Logo } from "@/components/logo";
 import { Teacher } from "@/components/teacher";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -94,7 +95,8 @@ export function SurveyForm() {
   }
 
   return (
-    <div className="paper-texture flex min-h-dvh flex-col">
+    <div className="paper-texture relative flex min-h-dvh flex-col">
+      <AuroraBackdrop variant="app" />
       <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-4 py-5 sm:px-6 lg:px-8">
         <Logo />
         <div className="flex items-center gap-2">
